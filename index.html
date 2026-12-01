@@ -205,8 +205,7 @@
                     </div>
                     <div id="cardTotalKas" class="text-lg md:text-xl font-bold text-slate-900">Rp 0</div>
                     <div class="text-[11px] text-slate-400 mt-1 flex items-center gap-1">
-                        <span>Saldo Kas:</span>
-                        <span id="cardKasAwalLabel" class="font-semibold text-slate-600">Rp 0</span>
+                        <span>Akumulasi Saldo Kas</span>
                     </div>
                 </div>
 
@@ -826,11 +825,6 @@
                 </div>
 
                 <div class="space-y-2 pt-1">
-                    <a id="btnKirimWaBayar" href="https://wa.me/" target="_blank" rel="noopener noreferrer" class="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-semibold py-3 rounded-xl text-xs shadow-md transition flex items-center justify-center gap-2">
-                        <i class="fa-brands fa-whatsapp text-base"></i>
-                        <span>Konfirmasi & Kirim Bukti via WhatsApp</span>
-                    </a>
-
                     <button type="button" id="btnKonfirmasiLunasLangsung" class="w-full bg-brand-50 hover:bg-brand-100 active:scale-95 text-brand-700 border border-brand-200 font-semibold py-2.5 rounded-xl text-xs transition flex items-center justify-center gap-1.5">
                         <i class="fa-solid fa-hourglass-half"></i>
                         <span>Saya Sudah Transfer (Menunggu Konfirmasi)</span>
@@ -2307,7 +2301,6 @@
                     isNew: true
                 };
                 renderBuktiDraftUI();
-                updateBayarWaHref();
                 showToast('Foto dikompresi otomatis agar upload cepat & ringan', 'info');
             });
         }
@@ -2362,7 +2355,6 @@
         function hapusBuktiDraft() {
             draftBuktiFoto = null;
             renderBuktiDraftUI();
-            updateBayarWaHref();
         }
 
         function renderBuktiLihatPill(anggotaId, periodKey = null) {
@@ -3100,28 +3092,25 @@
         }
 
         function renderBeranda() {
+            // 1. Transaksi terfilter mengikuti periode yang dipilih (Pemasukan, Pengeluaran, Surplus/Defisit)
             const currentTx = getFilteredTransactions();
 
-            const totalPemasukan = currentTx.filter(t => t.tipe === 'pemasukan').reduce((acc, cur) => acc + parseFloat(cur.nominal), 0);
-            const totalPengeluaran = currentTx.filter(t => t.tipe === 'pengeluaran').reduce((acc, cur) => acc + parseFloat(cur.nominal), 0);
+            const totalPemasukan = currentTx
+                .filter(t => t.tipe === 'pemasukan')
+                .reduce((acc, cur) => acc + (parseFloat(cur.nominal) || 0), 0);
+            const totalPengeluaran = currentTx
+                .filter(t => t.tipe === 'pengeluaran')
+                .reduce((acc, cur) => acc + (parseFloat(cur.nominal) || 0), 0);
             const sisaPeriode = totalPemasukan - totalPengeluaran;
 
-            let txForTotalKas = dataTransaksi;
-            if (hasDateRangeActive() && filterEndDate) {
-                txForTotalKas = dataTransaksi.filter(t => {
-                    const dk = normalizeDateKey(t.tanggal);
-                    return dk && dk <= filterEndDate;
-                });
-            } else {
-                txForTotalKas = dataTransaksi.filter(t => {
-                    const d = new Date(t.tanggal);
-                    return !isNaN(d) && ((d.getFullYear() < selectedYear) || (d.getFullYear() === selectedYear && d.getMonth() <= selectedMonth));
-                });
-            }
-
-            const cumMasuk = txForTotalKas.filter(t => t.tipe === 'pemasukan').reduce((acc, cur) => acc + parseFloat(cur.nominal), 0);
-            const cumKeluar = txForTotalKas.filter(t => t.tipe === 'pengeluaran').reduce((acc, cur) => acc + parseFloat(cur.nominal), 0);
-            const totalKasSaatIni = kasAwal + cumMasuk - cumKeluar;
+            // 2. Total Kas Saat Ini menghitung SELURUH uang masuk & keluar dari awal sampai seterusnya (Des 2026, Jan 2027, dst)
+            const seluruhMasuk = dataTransaksi
+                .filter(t => t.tipe === 'pemasukan')
+                .reduce((acc, cur) => acc + (parseFloat(cur.nominal) || 0), 0);
+            const seluruhKeluar = dataTransaksi
+                .filter(t => t.tipe === 'pengeluaran')
+                .reduce((acc, cur) => acc + (parseFloat(cur.nominal) || 0), 0);
+            const totalKasSaatIni = (parseFloat(kasAwal) || 0) + seluruhMasuk - seluruhKeluar;
 
             const periodeSuffix = hasDateRangeActive()
                 ? 'Rentang'
@@ -3140,7 +3129,6 @@
                 }
             }
 
-            document.getElementById('cardKasAwalLabel').innerText = formatRupiah(kasAwal);
             document.getElementById('cardTotalKas').innerText = formatRupiah(totalKasSaatIni);
             document.getElementById('cardPemasukan').innerText = formatRupiah(totalPemasukan);
             document.getElementById('cardPengeluaran').innerText = formatRupiah(totalPengeluaran);
@@ -3376,18 +3364,6 @@
         let activeBayarAnggota = null;
         let activeBayarPeriodKey = null;
 
-        function updateBayarWaHref() {
-            const waLinkEl = document.getElementById('btnKirimWaBayar');
-            if (!waLinkEl || !activeBayarAnggota) return;
-            const pk = activeBayarPeriodKey || getPeriodKey();
-            const [pkY, pkM] = pk.split('-');
-            const periodeStr = `${monthNames[(parseInt(pkM, 10) || 1) - 1]} ${parseInt(pkY, 10) || selectedYear}`;
-            const nominalFormatted = formatRupiah(activeBayarAnggota.iuran);
-            const catatanBukti = draftBuktiFoto ? ` (Bukti foto "${draftBuktiFoto.name}" sudah dilampirkan di sistem)` : '';
-            const pesan = `Halo Bendahara, saya *${activeBayarAnggota.nama}* ingin mengonfirmasi pembayaran iuran kas periode *${periodeStr}* sebesar *${nominalFormatted}*${catatanBukti}.`;
-            waLinkEl.href = buildWhatsAppUrl(pesan);
-        }
-
         function openBayarModal(anggotaId, periodKey = null) {
             const anggota = dataAnggota.find(a => String(a.id) === String(anggotaId));
             if (!anggota) return;
@@ -3410,8 +3386,6 @@
             document.getElementById('bayarBankName').innerText = infoRekening.bank || '-';
             document.getElementById('bayarNoRek').innerText = infoRekening.noRek || '-';
             document.getElementById('bayarAtasNama').innerText = infoRekening.atasNama ? `a.n. ${infoRekening.atasNama}` : 'a.n. -';
-
-            updateBayarWaHref();
 
             const btnTandai = document.getElementById('btnKonfirmasiLunasLangsung');
             btnTandai.innerHTML = `<i class="fa-solid fa-hourglass-half"></i> <span>Saya Sudah Transfer (Menunggu Konfirmasi)</span>`;
