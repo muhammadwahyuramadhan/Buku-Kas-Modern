@@ -56,49 +56,52 @@
         #splash-screen {
             position: fixed;
             inset: 0;
-            background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 50%, #0284c7 100%);
+            background: linear-gradient(180deg, #1d4ed8 0%, #2563eb 52%, #0284c7 100%);
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            gap: 14px;
+            gap: 16px;
+            padding: 24px;
             z-index: 999999;
-            transition: opacity 0.5s ease, visibility 0.5s ease;
+            transition: opacity 0.45s ease, visibility 0.45s ease;
         }
         .splash-logo-wrap {
-            width: 112px;
-            height: 112px;
-            border-radius: 28px;
-            background: rgba(255, 255, 255, 0.14);
-            border: 1px solid rgba(255, 255, 255, 0.25);
-            backdrop-filter: blur(10px);
+            width: 136px;
+            height: 136px;
+            border-radius: 34px;
+            background: rgba(255, 255, 255, 0.16);
+            border: 1.5px solid rgba(255, 255, 255, 0.32);
+            backdrop-filter: blur(12px);
             display: flex;
             align-items: center;
             justify-content: center;
-            padding: 10px;
-            box-shadow: 0 20px 40px rgba(15, 23, 42, 0.35);
+            padding: 12px;
+            box-shadow: 0 24px 48px rgba(15, 23, 42, 0.35);
             animation: pulseLogo 1.4s ease-in-out infinite;
         }
         .splash-logo {
             width: 100%;
             height: 100%;
             object-fit: cover;
-            border-radius: 20px;
+            border-radius: 24px;
         }
         .splash-title {
             color: #ffffff;
             font-weight: 800;
             letter-spacing: 2px;
-            font-size: 18px;
-            margin: 0;
+            font-size: 22px;
+            line-height: 1.25;
+            margin: 4px 0 0 0;
             text-align: center;
         }
         .splash-subtitle {
-            color: #bae6fd;
+            color: #e0f2fe;
             font-weight: 500;
-            font-size: 12px;
+            font-size: 13px;
+            line-height: 1.4;
             margin: -6px 0 0 0;
-            letter-spacing: 0.4px;
+            letter-spacing: 0.3px;
             text-align: center;
         }
         #splash-screen.hide {
@@ -108,7 +111,7 @@
         }
         @keyframes pulseLogo {
             0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.06); }
+            50% { transform: scale(1.05); }
         }
 
         .key-btn:active {
@@ -140,12 +143,16 @@
           navigator.serviceWorker.register('./sw.js').catch(() => {});
         });
       }
+      function hideSplashScreen() {
+        const splash = document.getElementById('splash-screen');
+        if (splash && !splash.classList.contains('hide')) {
+          splash.classList.add('hide');
+        }
+      }
       window.addEventListener('load', () => {
-        setTimeout(() => {
-          const splash = document.getElementById('splash-screen');
-          if (splash) splash.classList.add('hide');
-        }, 1200);
+        setTimeout(hideSplashScreen, 1100);
       });
+      setTimeout(hideSplashScreen, 2500);
     </script>
 </head>
 <body class="text-slate-800 antialiased min-h-screen flex flex-col pb-24 md:pb-6">
@@ -153,7 +160,7 @@
     <!-- SPLASH SCREEN LOGO BUKU KAS MODERN -->
     <div id="splash-screen">
         <div class="splash-logo-wrap">
-            <img src="./logo-bukukas modren.png" alt="Logo Buku Kas Modern" class="splash-logo" />
+            <img src="./logo-bukukas modren.png" alt="Logo Buku Kas Modern" class="splash-logo" onerror="this.style.display='none'; this.parentElement.innerHTML='<i class=\'fa-solid fa-wallet text-5xl text-white\'></i>';" />
         </div>
         <p class="splash-title">BUKU KAS MODERN</p>
         <p class="splash-subtitle">Pengelolaan Kas &amp; Tagihan Transparan</p>
@@ -172,7 +179,6 @@
                         <h1 class="font-extrabold text-base sm:text-lg tracking-tight leading-none flex items-center gap-1.5">
                             <span class="truncate">Buku Kas Modern</span>
                             <span id="headerAdminBadge" class="hidden text-[10px] bg-amber-400 text-slate-900 font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shrink-0">Admin</span>
-                            <!-- Ikon Bulat Dinamis (Diam saat idle, mutar otomatis saat memuat / data diperbarui) -->
                             <button type="button" id="syncIndicator" class="w-6 h-6 rounded-full bg-white/15 border border-white/25 inline-flex items-center justify-center text-emerald-200 transition shrink-0" title="Sinkronisasi Otomatis">
                                 <i class="fa-solid fa-arrows-rotate text-[11px]"></i>
                             </button>
@@ -1150,7 +1156,7 @@
         const PIN_LOCKOUT_STORAGE_KEY = 'buku_kas_pin_lockout_until';
         const PIN_FAIL_STORAGE_KEY = 'buku_kas_pin_fail_count';
         const MAX_PIN_ATTEMPTS_CLIENT = 3;
-        const PIN_LOCKOUT_DURATION_MS = 5 * 60 * 1000; // 5 menit
+        const PIN_LOCKOUT_DURATION_MS = 5 * 60 * 1000;
 
         const ADMIN_ONLY_ACTIONS = new Set([
             'extendSession',
@@ -1187,13 +1193,11 @@
         let nextRetryTimestamp = 0;
         let syncPulseTimeout = null;
 
-        // Sub-tampilan di Beranda: 'ringkasan' | 'tagihan' | 'transaksi'
         let activeBerandaSection = 'ringkasan';
 
         let draftBuktiFoto = null;
         const buktiFotoMemory = {};
 
-        // Default di Beranda: otomatis tampilkan periode bulan saat ini (berjalan)
         const nowInit = new Date();
         let berandaFilterActive = true;
         let selectedYear = nowInit.getFullYear();
@@ -1201,16 +1205,13 @@
         let tempPickerYear = selectedYear;
         let tempPickerMonth = selectedMonth;
 
-        // Filter Rentang Tanggal di Beranda ('YYYY-MM-DD') & Status Collapsible Panel
         let filterStartDate = '';
         let filterEndDate = '';
         let isDateRangePanelOpen = false;
 
-        // Filter Status Tagihan Anggota di Beranda ('semua' | 'lunas' | 'pending' | 'belum')
         let activeMemberStatusFilter = 'semua';
 
-        // State khusus filter kalender di menu Admin -> Kelola Anggota & Tagihan
-        let monthPickerContext = 'global'; // 'global' | 'admin_anggota'
+        let monthPickerContext = 'global';
         let adminAnggotaFilterActive = false;
         let adminAnggotaFilterYear = selectedYear;
         let adminAnggotaFilterMonth = selectedMonth;
@@ -1231,7 +1232,7 @@
         let donutChartInstance = null;
         let lineChartInstance = null;
 
-        // ================= HELPER FORMAT BULAN SINGKAT (MISAL: "Des 2026") =================
+        // ================= HELPER FORMAT BULAN SINGKAT =================
         function formatShortMonthYear(year = selectedYear, monthIndex = selectedMonth) {
             return `${monthNames[monthIndex].slice(0, 3)} ${year}`;
         }
@@ -2872,7 +2873,6 @@
                 }
             });
 
-            // Lengkapi rentang bulan berurutan dari periode paling awal sampai periode terbaru
             if (/^\d{4}-\d{2}$/.test(minPk) && /^\d{4}-\d{2}$/.test(maxPk) && minPk <= maxPk) {
                 let [curY, curM] = minPk.split('-').map(Number);
                 const [endY, endM] = maxPk.split('-').map(Number);
@@ -2900,7 +2900,6 @@
             const allPeriods = collectAllPeriodKeysForExport();
             const workbook = XLSX.utils.book_new();
 
-            // 1. SHEET TAGIHAN ANGGOTA SEMUA PERIODE (DENGAN KOLOM PERIODE UNTUK FILTER)
             const tagihanRows = [];
             let rowCounter = 1;
 
@@ -2962,25 +2961,14 @@
 
             const wsTagihan = XLSX.utils.json_to_sheet(tagihanRows);
             wsTagihan['!cols'] = [
-                { wch: 5 },  // No
-                { wch: 18 }, // Periode (YYYY-MM)
-                { wch: 15 }, // Nama Periode
-                { wch: 24 }, // Nama Anggota
-                { wch: 18 }, // No HP
-                { wch: 18 }, // Tgl Terdaftar
-                { wch: 18 }, // Nominal Iuran
-                { wch: 22 }, // Status Pembayaran
-                { wch: 16 }, // Terbayar
-                { wch: 16 }, // Belum Bayar
-                { wch: 24 }, // Tgl Bayar
-                { wch: 42 }  // Link Bukti
+                { wch: 5 }, { wch: 18 }, { wch: 15 }, { wch: 24 }, { wch: 18 }, { wch: 18 },
+                { wch: 18 }, { wch: 22 }, { wch: 16 }, { wch: 16 }, { wch: 24 }, { wch: 42 }
             ];
             if (wsTagihan['!ref']) {
                 wsTagihan['!autofilter'] = { ref: wsTagihan['!ref'] };
             }
             XLSX.utils.book_append_sheet(workbook, wsTagihan, 'Tagihan Anggota');
 
-            // 2. SHEET REKAP LAPORAN UANG MASUK & KELUAR PER PERIODE
             const rekapRows = allPeriods.map((pk, idx) => {
                 const [yStr, mStr] = pk.split('-');
                 const yNum = parseInt(yStr, 10);
@@ -3060,25 +3048,14 @@
 
             const wsRekap = XLSX.utils.json_to_sheet(rekapRows);
             wsRekap['!cols'] = [
-                { wch: 5 },  // No
-                { wch: 18 }, // Periode
-                { wch: 22 }, // Nama Periode
-                { wch: 16 }, // Jumlah Anggota
-                { wch: 20 }, // Sudah Bayar
-                { wch: 20 }, // Pending
-                { wch: 20 }, // Belum Bayar
-                { wch: 22 }, // Total Iuran Lunas
-                { wch: 24 }, // Total Iuran Belum
-                { wch: 22 }, // Total Uang Masuk
-                { wch: 22 }, // Total Uang Keluar
-                { wch: 22 }  // Surplus/Defisit
+                { wch: 5 }, { wch: 18 }, { wch: 22 }, { wch: 16 }, { wch: 20 }, { wch: 20 },
+                { wch: 20 }, { wch: 22 }, { wch: 24 }, { wch: 22 }, { wch: 22 }, { wch: 22 }
             ];
             if (rekapRows.length > 4) {
                 wsRekap['!autofilter'] = { ref: `A1:L${allPeriods.length + 1}` };
             }
             XLSX.utils.book_append_sheet(workbook, wsRekap, 'Rekap Kas per Periode');
 
-            // 3. SHEET RINCIAN TRANSAKSI UANG MASUK & UANG KELUAR SEMUA PERIODE
             const sortedAllTx = sortTransactionsNewestFirst(dataTransaksi);
             const txDetailRows = sortedAllTx.map((t, idx) => {
                 const dKey = normalizeDateKey(t.tanggal);
@@ -3115,15 +3092,8 @@
 
             const wsTxDetail = XLSX.utils.json_to_sheet(txDetailRows);
             wsTxDetail['!cols'] = [
-                { wch: 5 },  // No
-                { wch: 18 }, // Periode
-                { wch: 15 }, // Nama Periode
-                { wch: 18 }, // Tanggal
-                { wch: 16 }, // Jenis
-                { wch: 22 }, // Kategori
-                { wch: 38 }, // Keterangan
-                { wch: 18 }, // Uang Masuk
-                { wch: 18 }  // Uang Keluar
+                { wch: 5 }, { wch: 18 }, { wch: 15 }, { wch: 18 }, { wch: 16 },
+                { wch: 22 }, { wch: 38 }, { wch: 18 }, { wch: 18 }
             ];
             if (wsTxDetail['!ref']) {
                 wsTxDetail['!autofilter'] = { ref: wsTxDetail['!ref'] };
@@ -4769,52 +4739,48 @@
                 .sort((a, b) => b.total - a.total);
 
             const masukPalette = ['#10b981', '#0ea5e9', '#14b8a6', '#22c55e', '#3b82f6'];
-            const keluarPalette = ['#f43f5e', '#f59e0b', '#fb7185', '#f97316', '#ec4899'];
-            let mIdx = 0;
-            let kIdx = 0;
+            const keluarPalette = ['#f43f5e', '#f59e0b', '#fb7185', '#ef4444', '#f97316'];
+            let masukIdx = 0;
+            let keluarIdx = 0;
 
-            sortedItems.forEach(item => {
-                if (item.isMasuk) {
-                    item.color = masukPalette[mIdx % masukPalette.length];
-                    mIdx++;
-                } else {
-                    item.color = keluarPalette[kIdx % keluarPalette.length];
-                    kIdx++;
-                }
+            const coloredItems = sortedItems.map(item => {
+                const color = item.isMasuk
+                    ? masukPalette[masukIdx++ % masukPalette.length]
+                    : keluarPalette[keluarIdx++ % keluarPalette.length];
+                return { ...item, color };
             });
 
             const legendContainer = document.getElementById('distribusiLegendList');
 
-            if (donutChartInstance) {
-                if (sortedItems.length === 0) {
-                    donutChartInstance.data.labels = ['Belum ada data'];
-                    donutChartInstance.data.datasets[0].data = [1];
-                    donutChartInstance.data.datasets[0].backgroundColor = ['#e2e8f0'];
-                } else {
-                    donutChartInstance.data.labels = sortedItems.map(i => i.label);
-                    donutChartInstance.data.datasets[0].data = sortedItems.map(i => i.total);
-                    donutChartInstance.data.datasets[0].backgroundColor = sortedItems.map(i => i.color);
+            if (coloredItems.length === 0) {
+                donutChartInstance.data.labels = ['Belum ada data'];
+                donutChartInstance.data.datasets[0].data = [1];
+                donutChartInstance.data.datasets[0].backgroundColor = ['#e2e8f0'];
+                if (legendContainer) {
+                    legendContainer.innerHTML = `
+                        <div class="text-xs text-slate-400 italic py-2">
+                            Belum ada transaksi masuk atau keluar pada periode ini.
+                        </div>
+                    `;
                 }
-                donutChartInstance.update('none');
-            }
+            } else {
+                donutChartInstance.data.labels = coloredItems.map(i => `${i.label} (${i.isMasuk ? 'Masuk' : 'Keluar'})`);
+                donutChartInstance.data.datasets[0].data = coloredItems.map(i => i.total);
+                donutChartInstance.data.datasets[0].backgroundColor = coloredItems.map(i => i.color);
 
-            if (legendContainer) {
-                if (sortedItems.length === 0) {
-                    legendContainer.innerHTML = `<div class="text-xs text-slate-400 text-center sm:text-left py-2">Belum ada transaksi di periode ini.</div>`;
-                } else {
-                    legendContainer.innerHTML = sortedItems.map(item => `
-                        <div class="flex items-center justify-between gap-2 text-xs">
+                if (legendContainer) {
+                    legendContainer.innerHTML = coloredItems.map(item => `
+                        <div class="flex items-center justify-between gap-3 text-xs">
                             <div class="flex items-center gap-2.5 min-w-0">
-                                <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${item.color}"></span>
-                                <span class="text-slate-700 font-medium truncate">${escapeHtml(item.label)}</span>
+                                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${item.color};"></span>
+                                <span class="text-slate-600 truncate font-medium">${escapeHtml(item.label)}</span>
                             </div>
-                            <span class="font-bold tabular-nums shrink-0 ${item.isMasuk ? 'text-emerald-600' : 'text-rose-600'}">
-                                ${formatRupiah(item.total)}
-                            </span>
+                            <span class="font-semibold text-slate-900 tabular-nums shrink-0">${formatRupiah(item.total)}</span>
                         </div>
                     `).join('');
                 }
             }
+            donutChartInstance.update();
 
             document.getElementById('trendYearLabel').innerText = selectedYear;
             const monthlyMasuk = Array(12).fill(0);
@@ -4824,26 +4790,20 @@
                 const d = new Date(t.tanggal);
                 if (!isNaN(d) && d.getFullYear() === selectedYear) {
                     const m = d.getMonth();
-                    if (t.tipe === 'pemasukan') monthlyMasuk[m] += parseFloat(t.nominal);
-                    if (t.tipe === 'pengeluaran') monthlyKeluar[m] += parseFloat(t.nominal);
+                    if (t.tipe === 'pemasukan') monthlyMasuk[m] += parseFloat(t.nominal || 0);
+                    if (t.tipe === 'pengeluaran') monthlyKeluar[m] += parseFloat(t.nominal || 0);
                 }
             });
 
-            if (lineChartInstance) {
-                lineChartInstance.data.datasets[0].data = monthlyMasuk;
-                lineChartInstance.data.datasets[1].data = monthlyKeluar;
-                lineChartInstance.update('none');
-            }
+            lineChartInstance.data.datasets[0].data = monthlyMasuk;
+            lineChartInstance.data.datasets[1].data = monthlyKeluar;
+            lineChartInstance.update();
         }
 
         // ================= UTILITIES =================
-        function formatRupiah(angka) {
-            return new Intl.NumberFormat('id-ID', {
-                style: 'currency',
-                currency: 'IDR',
-                minimumFractionDigits: 0,
-                maximumFractionDigits: 0
-            }).format(angka || 0);
+        function formatRupiah(num) {
+            const val = parseFloat(num) || 0;
+            return 'Rp ' + val.toLocaleString('id-ID');
         }
 
         function formatTanggal(dateStr) {
@@ -4853,35 +4813,36 @@
             return `${d.getDate()} ${monthNames[d.getMonth()].slice(0, 3)} ${d.getFullYear()}`;
         }
 
-        function escapeHtml(str) {
-            if (!str) return '';
-            return String(str)
-                .replace(/&/g, "&amp;")
-                .replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;")
-                .replace(/"/g, "&quot;")
-                .replace(/'/g, "&#039;");
+        function escapeHtml(text) {
+            if (!text) return '';
+            const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+            return String(text).replace(/[&<>"']/g, m => map[m]);
         }
 
         function showToast(msg, type = 'info') {
             const container = document.getElementById('toastContainer');
             const toast = document.createElement('div');
 
-            let bg = 'bg-slate-800 text-white';
-            let icon = 'fa-circle-info';
+            let colors = "bg-slate-800 text-white border-slate-700";
+            let icon = `<i class="fa-solid fa-circle-info text-sky-400"></i>`;
 
-            if (type === 'success') { bg = 'bg-emerald-600 text-white'; icon = 'fa-circle-check'; }
-            if (type === 'error') { bg = 'bg-rose-600 text-white'; icon = 'fa-triangle-exclamation'; }
+            if (type === 'success') {
+                colors = "bg-emerald-900 text-white border-emerald-700";
+                icon = `<i class="fa-solid fa-circle-check text-emerald-400"></i>`;
+            } else if (type === 'error') {
+                colors = "bg-rose-900 text-white border-rose-700";
+                icon = `<i class="fa-solid fa-triangle-exclamation text-rose-400"></i>`;
+            }
 
-            toast.className = `${bg} px-4 py-3 rounded-2xl shadow-xl text-xs font-semibold flex items-center gap-2.5 transform translate-x-0 transition-all duration-300 pointer-events-auto border border-white/10 max-w-xs`;
-            toast.innerHTML = `<i class="fa-solid ${icon} text-sm"></i><span>${escapeHtml(msg)}</span>`;
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-xl border text-xs font-semibold transform transition duration-300 translate-x-0 ${colors}`;
+            toast.innerHTML = `${icon} <span>${escapeHtml(msg)}</span>`;
 
             container.appendChild(toast);
 
             setTimeout(() => {
-                toast.classList.add('opacity-0', 'translate-y-2');
+                toast.classList.add('opacity-0', 'translate-x-4');
                 setTimeout(() => toast.remove(), 300);
-            }, 3000);
+            }, 3200);
         }
     </script>
 </body>
