@@ -12,7 +12,7 @@
     
     <!-- PWA Config -->
     <link rel="manifest" href="./manifest.json" />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#1d4ed8" />
     
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -52,6 +52,65 @@
             background-color: #f8fafc;
             -webkit-tap-highlight-color: transparent;
         }
+        /* SPLASH SCREEN BUKU KAS MODERN */
+        #splash-screen {
+            position: fixed;
+            inset: 0;
+            background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 50%, #0284c7 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            z-index: 999999;
+            transition: opacity 0.5s ease, visibility 0.5s ease;
+        }
+        .splash-logo-wrap {
+            width: 112px;
+            height: 112px;
+            border-radius: 28px;
+            background: rgba(255, 255, 255, 0.14);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            backdrop-filter: blur(10px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 10px;
+            box-shadow: 0 20px 40px rgba(15, 23, 42, 0.35);
+            animation: pulseLogo 1.4s ease-in-out infinite;
+        }
+        .splash-logo {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 20px;
+        }
+        .splash-title {
+            color: #ffffff;
+            font-weight: 800;
+            letter-spacing: 2px;
+            font-size: 18px;
+            margin: 0;
+            text-align: center;
+        }
+        .splash-subtitle {
+            color: #bae6fd;
+            font-weight: 500;
+            font-size: 12px;
+            margin: -6px 0 0 0;
+            letter-spacing: 0.4px;
+            text-align: center;
+        }
+        #splash-screen.hide {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+        @keyframes pulseLogo {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.06); }
+        }
+
         .key-btn:active {
             transform: scale(0.94);
         }
@@ -81,9 +140,24 @@
           navigator.serviceWorker.register('./sw.js').catch(() => {});
         });
       }
+      window.addEventListener('load', () => {
+        setTimeout(() => {
+          const splash = document.getElementById('splash-screen');
+          if (splash) splash.classList.add('hide');
+        }, 1200);
+      });
     </script>
 </head>
 <body class="text-slate-800 antialiased min-h-screen flex flex-col pb-24 md:pb-6">
+
+    <!-- SPLASH SCREEN LOGO BUKU KAS MODERN -->
+    <div id="splash-screen">
+        <div class="splash-logo-wrap">
+            <img src="./logo-bukukas modren.png" alt="Logo Buku Kas Modern" class="splash-logo" />
+        </div>
+        <p class="splash-title">BUKU KAS MODERN</p>
+        <p class="splash-subtitle">Pengelolaan Kas &amp; Tagihan Transparan</p>
+    </div>
 
     <!-- TOP HEADER NAVBAR -->
     <header class="bg-gradient-to-r from-brand-700 via-brand-600 to-sky-600 text-white shadow-lg sticky top-0 z-30">
@@ -4683,84 +4757,79 @@
             currentTx.forEach(t => {
                 const katName = (t.kategori || 'Lainnya').trim();
                 const isMasuk = t.tipe === 'pemasukan';
-                const key = `${t.tipe}::${katName}`;
+                const key = `${t.tipe}__${katName.toLowerCase()}`;
                 if (!kategoriMap[key]) {
-                    kategoriMap[key] = {
-                        label: katName,
-                        tipe: t.tipe,
-                        nominal: 0,
-                        isMasuk
-                    };
+                    kategoriMap[key] = { label: katName, tipe: t.tipe, isMasuk, total: 0 };
                 }
-                kategoriMap[key].nominal += parseFloat(t.nominal || 0);
+                kategoriMap[key].total += parseFloat(t.nominal || 0);
             });
 
-            const kategoriItems = Object.values(kategoriMap)
-                .filter(item => item.nominal > 0)
-                .sort((a, b) => b.nominal - a.nominal);
+            const sortedItems = Object.values(kategoriMap)
+                .filter(item => item.total > 0)
+                .sort((a, b) => b.total - a.total);
 
-            const grandTotal = kategoriItems.reduce((acc, item) => acc + item.nominal, 0);
+            const masukPalette = ['#10b981', '#0ea5e9', '#14b8a6', '#22c55e', '#3b82f6'];
+            const keluarPalette = ['#f43f5e', '#f59e0b', '#fb7185', '#f97316', '#ec4899'];
+            let mIdx = 0;
+            let kIdx = 0;
 
-            const greenPalette = ['#10b981', '#059669', '#34d399', '#14b8a6', '#0d9488'];
-            const rosePalette = ['#f43f5e', '#e11d48', '#fb7185', '#f97316', '#ec4899'];
-            let greenIdx = 0;
-            let roseIdx = 0;
-
-            kategoriItems.forEach(item => {
+            sortedItems.forEach(item => {
                 if (item.isMasuk) {
-                    item.color = greenPalette[greenIdx % greenPalette.length];
-                    greenIdx++;
+                    item.color = masukPalette[mIdx % masukPalette.length];
+                    mIdx++;
                 } else {
-                    item.color = rosePalette[roseIdx % rosePalette.length];
-                    roseIdx++;
+                    item.color = keluarPalette[kIdx % keluarPalette.length];
+                    kIdx++;
                 }
-                item.pct = grandTotal > 0 ? Math.round((item.nominal / grandTotal) * 100) : 0;
             });
+
+            const legendContainer = document.getElementById('distribusiLegendList');
 
             if (donutChartInstance) {
-                if (kategoriItems.length === 0) {
+                if (sortedItems.length === 0) {
                     donutChartInstance.data.labels = ['Belum ada data'];
                     donutChartInstance.data.datasets[0].data = [1];
                     donutChartInstance.data.datasets[0].backgroundColor = ['#e2e8f0'];
                 } else {
-                    donutChartInstance.data.labels = kategoriItems.map(i => i.label);
-                    donutChartInstance.data.datasets[0].data = kategoriItems.map(i => i.nominal);
-                    donutChartInstance.data.datasets[0].backgroundColor = kategoriItems.map(i => i.color);
+                    donutChartInstance.data.labels = sortedItems.map(i => i.label);
+                    donutChartInstance.data.datasets[0].data = sortedItems.map(i => i.total);
+                    donutChartInstance.data.datasets[0].backgroundColor = sortedItems.map(i => i.color);
                 }
                 donutChartInstance.update('none');
             }
 
-            const legendListEl = document.getElementById('distribusiLegendList');
-            if (legendListEl) {
-                if (kategoriItems.length === 0) {
-                    legendListEl.innerHTML = `<div class="text-xs text-slate-400 text-center sm:text-left py-2">Belum ada transaksi pada periode ini.</div>`;
+            if (legendContainer) {
+                if (sortedItems.length === 0) {
+                    legendContainer.innerHTML = `<div class="text-xs text-slate-400 text-center sm:text-left py-2">Belum ada transaksi di periode ini.</div>`;
                 } else {
-                    legendListEl.innerHTML = kategoriItems.map(item => `
+                    legendContainer.innerHTML = sortedItems.map(item => `
                         <div class="flex items-center justify-between gap-2 text-xs">
                             <div class="flex items-center gap-2.5 min-w-0">
-                                <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${item.color};"></span>
-                                <span class="text-slate-700 font-medium truncate" title="${escapeHtml(item.label)}">${escapeHtml(item.label)}</span>
+                                <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${item.color}"></span>
+                                <span class="text-slate-700 font-medium truncate">${escapeHtml(item.label)}</span>
                             </div>
-                            <span class="text-slate-800 font-semibold tabular-nums shrink-0">${item.pct}%</span>
+                            <span class="font-bold tabular-nums shrink-0 ${item.isMasuk ? 'text-emerald-600' : 'text-rose-600'}">
+                                ${formatRupiah(item.total)}
+                            </span>
                         </div>
                     `).join('');
                 }
             }
 
+            document.getElementById('trendYearLabel').innerText = selectedYear;
+            const monthlyMasuk = Array(12).fill(0);
+            const monthlyKeluar = Array(12).fill(0);
+
+            dataTransaksi.forEach(t => {
+                const d = new Date(t.tanggal);
+                if (!isNaN(d) && d.getFullYear() === selectedYear) {
+                    const m = d.getMonth();
+                    if (t.tipe === 'pemasukan') monthlyMasuk[m] += parseFloat(t.nominal);
+                    if (t.tipe === 'pengeluaran') monthlyKeluar[m] += parseFloat(t.nominal);
+                }
+            });
+
             if (lineChartInstance) {
-                document.getElementById('trendYearLabel').innerText = selectedYear;
-                const monthlyMasuk = Array(12).fill(0);
-                const monthlyKeluar = Array(12).fill(0);
-
-                dataTransaksi.forEach(t => {
-                    const d = new Date(t.tanggal);
-                    if (!isNaN(d) && d.getFullYear() === selectedYear) {
-                        const m = d.getMonth();
-                        if (t.tipe === 'pemasukan') monthlyMasuk[m] += parseFloat(t.nominal);
-                        if (t.tipe === 'pengeluaran') monthlyKeluar[m] += parseFloat(t.nominal);
-                    }
-                });
-
                 lineChartInstance.data.datasets[0].data = monthlyMasuk;
                 lineChartInstance.data.datasets[1].data = monthlyKeluar;
                 lineChartInstance.update('none');
@@ -4769,9 +4838,12 @@
 
         // ================= UTILITIES =================
         function formatRupiah(angka) {
-            const val = parseFloat(angka) || 0;
-            const prefix = val < 0 ? '-Rp ' : 'Rp ';
-            return prefix + Math.abs(val).toLocaleString('id-ID');
+            return new Intl.NumberFormat('id-ID', {
+                style: 'currency',
+                currency: 'IDR',
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0
+            }).format(angka || 0);
         }
 
         function formatTanggal(dateStr) {
@@ -4781,9 +4853,9 @@
             return `${d.getDate()} ${monthNames[d.getMonth()].slice(0, 3)} ${d.getFullYear()}`;
         }
 
-        function escapeHtml(text) {
-            if (!text) return '';
-            return String(text)
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
                 .replace(/&/g, "&amp;")
                 .replace(/</g, "&lt;")
                 .replace(/>/g, "&gt;")
@@ -4791,32 +4863,23 @@
                 .replace(/'/g, "&#039;");
         }
 
-        function showToast(message, type = 'info') {
+        function showToast(msg, type = 'info') {
             const container = document.getElementById('toastContainer');
             const toast = document.createElement('div');
 
-            let bgColor = 'bg-slate-800 text-white';
-            let icon = 'fa-circle-info text-sky-400';
+            let bg = 'bg-slate-800 text-white';
+            let icon = 'fa-circle-info';
 
-            if (type === 'success') {
-                bgColor = 'bg-emerald-600 text-white';
-                icon = 'fa-circle-check text-emerald-200';
-            } else if (type === 'error') {
-                bgColor = 'bg-rose-600 text-white';
-                icon = 'fa-circle-exclamation text-rose-200';
-            }
+            if (type === 'success') { bg = 'bg-emerald-600 text-white'; icon = 'fa-circle-check'; }
+            if (type === 'error') { bg = 'bg-rose-600 text-white'; icon = 'fa-triangle-exclamation'; }
 
-            toast.className = `${bgColor} px-4 py-3 rounded-2xl shadow-xl flex items-center space-x-2.5 text-xs font-semibold transform transition-all duration-300 translate-x-full opacity-0 max-w-xs`;
-            toast.innerHTML = `<i class="fa-solid ${icon} text-sm"></i><span>${escapeHtml(message)}</span>`;
+            toast.className = `${bg} px-4 py-3 rounded-2xl shadow-xl text-xs font-semibold flex items-center gap-2.5 transform translate-x-0 transition-all duration-300 pointer-events-auto border border-white/10 max-w-xs`;
+            toast.innerHTML = `<i class="fa-solid ${icon} text-sm"></i><span>${escapeHtml(msg)}</span>`;
 
             container.appendChild(toast);
 
-            requestAnimationFrame(() => {
-                toast.classList.remove('translate-x-full', 'opacity-0');
-            });
-
             setTimeout(() => {
-                toast.classList.add('translate-x-full', 'opacity-0');
+                toast.classList.add('opacity-0', 'translate-y-2');
                 setTimeout(() => toast.remove(), 300);
             }, 3000);
         }
