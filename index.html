@@ -136,6 +136,22 @@
             background: #cbd5e1;
             border-radius: 9999px;
         }
+        @media print {
+            body * {
+                visibility: hidden !important;
+            }
+            #kuitansiPrintArea, #kuitansiPrintArea * {
+                visibility: visible !important;
+            }
+            #kuitansiPrintArea {
+                position: fixed !important;
+                left: 0 !important;
+                top: 0 !important;
+                width: 100% !important;
+                box-shadow: none !important;
+                border: 1px solid #cbd5e1 !important;
+            }
+        }
     </style>
     <script>
       if ('serviceWorker' in navigator) {
@@ -150,9 +166,9 @@
         }
       }
       window.addEventListener('load', () => {
-        setTimeout(hideSplashScreen, 1100);
+        setTimeout(hideSplashScreen, 750);
       });
-      setTimeout(hideSplashScreen, 2500);
+      setTimeout(hideSplashScreen, 1800);
     </script>
 </head>
 <body class="text-slate-800 antialiased min-h-screen flex flex-col pb-24 md:pb-6">
@@ -259,7 +275,7 @@
                         </div>
                         <div>
                             <span class="block">Status Tagihan Anggota</span>
-                            <span class="text-[10px] font-normal text-slate-500">Cek & bayar iuran bulanan</span>
+                            <span class="text-[10px] font-normal text-slate-500">Cek, riwayat & bayar iuran bulanan</span>
                         </div>
                     </button>
 
@@ -489,7 +505,7 @@
 
                         <div class="relative w-full sm:w-56">
                             <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-                            <input type="text" id="searchAnggotaInput" onkeyup="renderAnggotaBeranda()" placeholder="Cari nama anggota..." class="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500 bg-slate-50/50">
+                            <input type="text" id="searchAnggotaInput" oninput="debouncedRenderAnggotaBeranda()" placeholder="Cari nama anggota..." class="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500 bg-slate-50/50">
                         </div>
                     </div>
                 </div>
@@ -582,7 +598,7 @@
                     <span id="adminPendingBadge" class="hidden bg-amber-400 text-slate-900 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">0</span>
                 </button>
                 <button onclick="switchAdminSubTab('kasAwal')" id="subTabKasAwal" class="px-4 py-2 text-xs font-bold rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 transition flex items-center gap-2 whitespace-nowrap">
-                    <i class="fa-solid fa-sliders"></i> Saldo Kas & Rekening
+                    <i class="fa-solid fa-sliders"></i> Saldo, Rekening & Cache
                 </button>
             </div>
 
@@ -624,67 +640,118 @@
 
             <!-- SUB-TAB 2: KELOLA ANGGOTA & TAGIHAN -->
             <div id="adminSubAnggota" class="hidden space-y-4">
-                <div class="bg-white rounded-2xl p-4 md:p-5 shadow-sm border border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div>
-                        <h3 class="text-base font-bold text-slate-900">Manajemen Anggota & Status Tagihan</h3>
-                        <p class="text-xs text-slate-500">
-                            Periode aktif: <span id="adminAnggotaPeriodeLabel" class="font-semibold text-brand-700">Semua Periode (Bulan Berjalan)</span> · Konfirmasi pembayaran & kelola anggota
-                        </p>
+                <div class="bg-white rounded-2xl p-4 md:p-5 shadow-sm border border-slate-100 space-y-3.5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h3 class="text-base font-bold text-slate-900">Manajemen Anggota & Status Tagihan</h3>
+                            <p class="text-xs text-slate-500">
+                                Periode aktif: <span id="adminAnggotaPeriodeLabel" class="font-semibold text-brand-700">Semua Periode (Bulan Berjalan)</span> · Konfirmasi, ingatkan WA & kelola anggota
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 shrink-0">
+                            <button type="button" onclick="toggleMonthPickerModal('admin_anggota')" title="Filter Bulan & Tahun Tagihan" class="bg-brand-50 hover:bg-brand-100 active:scale-95 text-brand-700 border border-brand-200/90 font-semibold text-xs px-3.5 py-2.5 rounded-xl shadow-2xs transition flex items-center justify-center gap-2 whitespace-nowrap">
+                                <i class="fa-regular fa-calendar-days text-brand-600 text-sm"></i>
+                                <span id="adminKalenderBtnText">Filter Kalender</span>
+                            </button>
+                            <button type="button" id="btnResetFilterAnggota" onclick="clearAdminAnggotaFilter()" class="hidden bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 border border-slate-200 font-semibold text-xs px-3 py-2.5 rounded-xl transition flex items-center justify-center gap-1.5 whitespace-nowrap" title="Tampilkan Semua Periode">
+                                <i class="fa-solid fa-filter-circle-xmark text-slate-500"></i>
+                                <span>Semua Periode</span>
+                            </button>
+                            <button type="button" onclick="exportAnggotaTagihanExcel()" title="Unduh Laporan Tagihan Anggota & Arus Kas Semua Periode (Excel)" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-semibold text-xs px-3.5 py-2.5 rounded-xl shadow-md transition flex items-center justify-center gap-2 whitespace-nowrap">
+                                <i class="fa-solid fa-file-excel"></i>
+                                <span>Unduh Excel</span>
+                            </button>
+                            <button type="button" onclick="openModalTambahAnggota()" aria-label="Tambah Anggota" title="Tambah Anggota Baru" class="bg-brand-600 hover:bg-brand-700 active:scale-95 text-white font-semibold text-xs w-10 h-9.5 py-2.5 rounded-xl shadow-md transition flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-user-plus text-sm"></i>
+                            </button>
+                        </div>
                     </div>
-                    <div class="flex flex-wrap items-center gap-2 shrink-0">
-                        <button type="button" onclick="toggleMonthPickerModal('admin_anggota')" title="Filter Bulan & Tahun Tagihan" class="bg-brand-50 hover:bg-brand-100 active:scale-95 text-brand-700 border border-brand-200/90 font-semibold text-xs px-3.5 py-2.5 rounded-xl shadow-2xs transition flex items-center justify-center gap-2 whitespace-nowrap">
-                            <i class="fa-regular fa-calendar-days text-brand-600 text-sm"></i>
-                            <span id="adminKalenderBtnText">Filter Kalender</span>
-                        </button>
-                        <button type="button" id="btnResetFilterAnggota" onclick="clearAdminAnggotaFilter()" class="hidden bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 border border-slate-200 font-semibold text-xs px-3 py-2.5 rounded-xl transition flex items-center justify-center gap-1.5 whitespace-nowrap" title="Tampilkan Semua Periode">
-                            <i class="fa-solid fa-filter-circle-xmark text-slate-500"></i>
-                            <span>Semua Periode</span>
-                        </button>
-                        <button type="button" onclick="exportAnggotaTagihanExcel()" title="Unduh Laporan Tagihan Anggota & Arus Kas Semua Periode (Excel)" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-semibold text-xs px-3.5 py-2.5 rounded-xl shadow-md transition flex items-center justify-center gap-2 whitespace-nowrap">
-                            <i class="fa-solid fa-file-excel"></i>
-                            <span>Unduh Excel</span>
-                        </button>
-                        <button type="button" onclick="openModalTambahAnggota()" aria-label="Tambah Anggota" title="Tambah Anggota Baru" class="bg-brand-600 hover:bg-brand-700 active:scale-95 text-white font-semibold text-xs w-10 h-9.5 py-2.5 rounded-xl shadow-md transition flex items-center justify-center shrink-0">
-                            <i class="fa-solid fa-user-plus text-sm"></i>
-                        </button>
+
+                    <!-- Bar Pencarian & Filter Status Anggota di Panel Admin -->
+                    <div class="pt-3 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+                        <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-[11px] overflow-x-auto no-scrollbar">
+                            <button type="button" onclick="setAdminAnggotaStatusFilter('semua')" id="btnAdminStatusSemua" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-bold bg-white text-slate-800 shadow-sm transition whitespace-nowrap">
+                                <span>Semua</span>
+                                <span id="adminCountStatusSemua" class="px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-slate-200 text-slate-800 tabular-nums">0</span>
+                            </button>
+                            <button type="button" onclick="setAdminAnggotaStatusFilter('belum')" id="btnAdminStatusBelum" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium text-slate-600 hover:text-rose-700 transition whitespace-nowrap">
+                                <span>Belum Bayar</span>
+                                <span id="adminCountStatusBelum" class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-slate-200/80 text-slate-600 tabular-nums">0</span>
+                            </button>
+                            <button type="button" onclick="setAdminAnggotaStatusFilter('pending')" id="btnAdminStatusPending" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium text-slate-600 hover:text-amber-700 transition whitespace-nowrap">
+                                <span>Menunggu Konfirmasi</span>
+                                <span id="adminCountStatusPending" class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-slate-200/80 text-slate-600 tabular-nums">0</span>
+                            </button>
+                            <button type="button" onclick="setAdminAnggotaStatusFilter('lunas')" id="btnAdminStatusLunas" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium text-slate-600 hover:text-emerald-700 transition whitespace-nowrap">
+                                <span>Sudah Lunas</span>
+                                <span id="adminCountStatusLunas" class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-slate-200/80 text-slate-600 tabular-nums">0</span>
+                            </button>
+                        </div>
+
+                        <div class="relative w-full lg:w-64">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                            <input type="text" id="searchAdminAnggotaInput" oninput="debouncedRenderAdminAnggota()" placeholder="Cari nama atau no. HP anggota..." class="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500 bg-slate-50/70">
+                        </div>
                     </div>
                 </div>
 
                 <div id="anggotaAdminList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
             </div>
 
-            <!-- SUB-TAB 3: PENGATURAN SALDO KAS & INFO PEMBAYARAN -->
+            <!-- SUB-TAB 3: SALDO KAS AWAL, REKENING & CACHE LOKAL -->
             <div id="adminSubKasAwal" class="hidden space-y-4">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <!-- Saldo Kas & Bersihkan Cache Lokal -->
-                    <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 flex flex-col justify-between space-y-5">
-                        <div>
-                            <h3 class="text-base font-bold text-slate-900 mb-1">Pengaturan Saldo Kas</h3>
-                            <p class="text-xs text-slate-500 mb-4">Set jumlah modal/saldo kas pada sheet Pengaturan Kas</p>
-
-                            <form id="formKasAwal" onsubmit="handleSaveKasAwal(event)" class="space-y-4">
+                    <div class="space-y-4">
+                        <!-- Sinkronisasi Saldo Kas Awal -->
+                        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 space-y-3">
+                            <div class="flex items-start justify-between gap-3">
                                 <div>
-                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nominal Saldo Kas (Rp)</label>
-                                    <div class="relative">
-                                        <span class="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-xs text-slate-400">Rp</span>
-                                        <input type="number" id="inputKasAwal" required min="0" step="any" class="w-full pl-10 pr-3 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500 font-semibold text-slate-800">
-                                    </div>
+                                    <h3 class="text-base font-bold text-slate-900">Saldo Kas Awal</h3>
+                                    <p class="text-xs text-slate-500 mt-0.5">Saldo dasar sebelum pemasukan & pengeluaran tercatat di Spreadsheet.</p>
                                 </div>
-                                <button type="submit" id="btnSimpanKasAwal" class="w-full bg-brand-600 hover:bg-brand-700 active:scale-95 text-white font-semibold text-xs py-2.5 rounded-xl shadow-md transition">
-                                    Simpan Perubahan Saldo Kas
+                                <div class="w-10 h-10 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0 border border-brand-100">
+                                    <i class="fa-solid fa-vault text-base"></i>
+                                </div>
+                            </div>
+                            <form onsubmit="handleSaveKasAwal(event)" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
+                                <input type="number" id="inputKasAwal" min="0" step="100" required placeholder="0" class="flex-1 px-3 py-2 text-xs font-bold rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                <button type="submit" id="btnSimpanKasAwal" class="bg-brand-600 hover:bg-brand-700 active:scale-95 text-white font-semibold text-xs px-4 py-2.5 rounded-xl shadow-sm transition whitespace-nowrap">
+                                    Simpan Saldo Awal
                                 </button>
                             </form>
                         </div>
 
-                        <!-- Fitur Bersihkan Cache Lokal -->
-                        <div class="pt-4 border-t border-slate-100 space-y-2">
-                            <button type="button" id="btnClearLocalCache" onclick="bersihkanCacheLokal()" class="w-full bg-slate-100 hover:bg-rose-50 active:scale-95 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-200 font-semibold text-xs py-2.5 px-4 rounded-xl transition flex items-center justify-center gap-2">
-                                <i class="fa-solid fa-broom text-slate-500"></i>
-                                <span>Bersihkan Cache Lokal</span>
-                            </button>
-                            <p class="text-[11px] text-slate-500 leading-relaxed text-center">
-                                Bersihkan cache &amp; riwayat sampah dari browser ini? Data di Google Spreadsheet tetap aman.
-                            </p>
+                        <!-- Pemisahan Bersih Cache Lokal vs Muat Ulang Data -->
+                        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 flex flex-col justify-between space-y-4">
+                            <div class="space-y-3">
+                                <div class="flex items-start justify-between gap-3">
+                                    <div>
+                                        <h3 class="text-base font-bold text-slate-900">Cache Lokal & Sinkronisasi</h3>
+                                        <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+                                            Pisahkan aksi pembersihan cache lokal browser dari pemuatan ulang data server agar indikator cache tetap bersih.
+                                        </p>
+                                    </div>
+                                    <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 border border-rose-100">
+                                        <i class="fa-solid fa-broom text-base"></i>
+                                    </div>
+                                </div>
+
+                                <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 flex items-center justify-between gap-2">
+                                    <span class="text-xs text-slate-600 font-medium">Ukuran cache lokal saat ini:</span>
+                                    <span id="realLocalCacheSizeDisplay" class="text-xs font-extrabold text-brand-700 bg-brand-50 border border-brand-200 px-2.5 py-1 rounded-lg font-mono tabular-nums">Menghitung...</span>
+                                </div>
+                            </div>
+
+                            <div class="pt-1 space-y-2">
+                                <button type="button" id="btnClearLocalCache" onclick="bersihkanCacheLokal()" class="w-full bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-semibold text-xs py-2.5 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                    <span>Bersihkan Cache Lokal</span>
+                                </button>
+                                <button type="button" id="btnReloadServerData" onclick="muatUlangDariSpreadsheet()" class="w-full bg-slate-800 hover:bg-slate-900 active:scale-95 text-white font-semibold text-xs py-2.5 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-cloud-arrow-down"></i>
+                                    <span>Muat Ulang Data dari Spreadsheet</span>
+                                </button>
+                            </div>
                         </div>
                     </div>
 
@@ -938,6 +1005,15 @@
                     </div>
                 </div>
 
+                <!-- Kotak Alasan Penolakan Admin (Muncul bila pengajuan sebelumnya ditolak) -->
+                <div id="modalTagihanPenolakanBox" class="hidden text-xs bg-rose-50 text-rose-800 p-3 rounded-xl border border-rose-200 space-y-1">
+                    <div class="font-bold flex items-center gap-1.5 text-rose-700">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                        <span>Catatan Penolakan Admin:</span>
+                    </div>
+                    <p id="modalTagihanAlasanTolak" class="leading-relaxed"></p>
+                </div>
+
                 <div id="modalTagihanCatatanBox" class="text-xs bg-blue-50 text-brand-800 p-3 rounded-xl border border-blue-100">
                     <i class="fa-solid fa-circle-info mr-1"></i>
                     <span id="modalTagihanCatatan">Terima kasih telah berpartisipasi menjaga keaktifan kas warga/anggota.</span>
@@ -1035,6 +1111,156 @@
             </div>
             <div id="lightboxImgContainer" class="p-4 bg-slate-950 flex flex-col items-center justify-center min-h-[240px]"></div>
             <div id="lightboxFooter" class="p-4 bg-white flex items-center justify-between gap-2 text-xs"></div>
+        </div>
+    </div>
+
+    <!-- 4D. MODAL ALASAN PENOLAKAN KONFIRMASI (ADMIN) -->
+    <div id="tolakModal" style="z-index: 9200;" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-5 space-y-4 border border-slate-100">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-circle-xmark text-rose-600"></i> Tolak Konfirmasi Pembayaran
+                </h3>
+                <button type="button" onclick="closeTolakModal()" class="text-slate-400 hover:text-slate-600">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form onsubmit="submitTolakKonfirmasi(event)" class="space-y-3">
+                <input type="hidden" id="tolakAnggotaId">
+                <input type="hidden" id="tolakPeriodKey">
+
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs">
+                    <span class="text-slate-500">Anggota:</span>
+                    <strong id="tolakNamaAnggota" class="text-slate-900 ml-1">-</strong>
+                    <span id="tolakPeriodeBadge" class="ml-1.5 text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-200 text-slate-700">-</span>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Alasan Penolakan (Ditampilkan ke Anggota)</label>
+                    <textarea id="inputAlasanTolak" rows="3" required placeholder="Contoh: Nominal transfer kurang Rp 5.000 / Foto bukti transfer buram, mohon unggah ulang." class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500"></textarea>
+                    <div class="flex flex-wrap gap-1.5 mt-2">
+                        <button type="button" onclick="setQuickAlasanTolak('Foto bukti transfer buram/tidak terbaca, mohon unggah ulang.')" class="text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-600 px-2 py-1 rounded-lg transition">Foto buram</button>
+                        <button type="button" onclick="setQuickAlasanTolak('Nominal transfer tidak sesuai tagihan iuran bulan ini.')" class="text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-600 px-2 py-1 rounded-lg transition">Nominal kurang</button>
+                        <button type="button" onclick="setQuickAlasanTolak('Dana belum masuk ke mutasi rekening bendahara.')" class="text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-600 px-2 py-1 rounded-lg transition">Mutasi belum masuk</button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <button type="button" onclick="closeTolakModal()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2.5 rounded-xl text-xs transition">
+                        Batal
+                    </button>
+                    <button type="submit" id="btnSubmitTolak" class="bg-rose-600 hover:bg-rose-700 text-white font-semibold py-2.5 rounded-xl text-xs shadow-sm transition">
+                        Tolak Pengajuan
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 4E. MODAL RIWAYAT IURAN BULANAN PER ANGGOTA -->
+    <div id="riwayatAnggotaModal" style="z-index: 9150;" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-lg max-h-[88vh] flex flex-col overflow-hidden border border-slate-100">
+            <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between shrink-0">
+                <div>
+                    <div class="text-[10px] text-sky-400 font-bold uppercase tracking-wider">Rekap Iuran Lintas Bulan</div>
+                    <h3 id="riwayatAnggotaNama" class="text-base font-bold mt-0.5">Nama Anggota</h3>
+                    <p id="riwayatAnggotaMeta" class="text-[11px] text-slate-300 mt-0.5">Iuran: Rp 0 / bulan</p>
+                </div>
+                <button type="button" onclick="closeRiwayatAnggotaModal()" class="text-slate-400 hover:text-white text-lg">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="p-4 bg-slate-50 border-b border-slate-200/80 grid grid-cols-3 gap-2 text-center shrink-0">
+                <div class="bg-white p-2.5 rounded-xl border border-emerald-200/80">
+                    <span class="text-[10px] text-emerald-700 font-semibold block">Lunas</span>
+                    <span id="riwayatCountLunas" class="text-sm font-extrabold text-emerald-700">0 bln</span>
+                </div>
+                <div class="bg-white p-2.5 rounded-xl border border-amber-200/80">
+                    <span class="text-[10px] text-amber-700 font-semibold block">Menunggu</span>
+                    <span id="riwayatCountPending" class="text-sm font-extrabold text-amber-700">0 bln</span>
+                </div>
+                <div class="bg-white p-2.5 rounded-xl border border-rose-200/80">
+                    <span class="text-[10px] text-rose-700 font-semibold block">Belum Bayar</span>
+                    <span id="riwayatCountBelum" class="text-sm font-extrabold text-rose-700">0 bln</span>
+                </div>
+            </div>
+
+            <div id="riwayatAnggotaBody" class="p-4 overflow-y-auto space-y-2.5 flex-1"></div>
+
+            <div class="p-4 bg-white border-t border-slate-100 shrink-0">
+                <button type="button" onclick="closeRiwayatAnggotaModal()" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-semibold py-2.5 rounded-xl text-xs transition">
+                    Tutup Riwayat
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4F. MODAL KUITANSI DIGITAL LUNAS -->
+    <div id="kuitansiModal" style="z-index: 9300;" class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-100">
+            <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                    <i class="fa-solid fa-certificate"></i> Kuitansi Digital Lunas
+                </span>
+                <button type="button" onclick="closeKuitansiModal()" class="text-slate-400 hover:text-white text-lg">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div id="kuitansiPrintArea" class="p-5 bg-white space-y-4">
+                <div class="flex items-start justify-between border-b-2 border-dashed border-slate-200 pb-3.5">
+                    <div>
+                        <h4 class="font-extrabold text-slate-900 text-sm tracking-tight">BUKU KAS MODERN</h4>
+                        <p class="text-[11px] text-slate-500">Bukti Penerimaan Iuran Kas Resmi</p>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-extrabold text-[11px] uppercase tracking-wider border border-emerald-300">
+                        LUNAS
+                    </span>
+                </div>
+
+                <div class="space-y-2 text-xs">
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">No. Kuitansi</span>
+                        <span id="kuitansiNo" class="font-mono font-bold text-slate-800">-</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">Telah Terima Dari</span>
+                        <span id="kuitansiNama" class="font-bold text-slate-900">-</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">Untuk Pembayaran</span>
+                        <span id="kuitansiKeperluan" class="font-semibold text-slate-800">-</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">Tanggal Lunas</span>
+                        <span id="kuitansiTanggal" class="font-medium text-slate-700">-</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">Penerima / Bendahara</span>
+                        <span id="kuitansiBendahara" class="font-medium text-slate-700">-</span>
+                    </div>
+                </div>
+
+                <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 flex items-center justify-between">
+                    <span class="text-xs font-semibold text-emerald-800">Jumlah Dibayar</span>
+                    <span id="kuitansiNominal" class="text-lg font-extrabold text-emerald-700">Rp 0</span>
+                </div>
+
+                <p class="text-[10px] text-slate-400 text-center pt-1">
+                    Kuitansi ini diterbitkan secara elektronik oleh sistem Buku Kas Modern dan sah tanpa tanda tangan basah.
+                </p>
+            </div>
+
+            <div class="p-4 bg-slate-50 border-t border-slate-100 grid grid-cols-2 gap-2 text-xs">
+                <button type="button" onclick="copyKuitansiTeks()" class="bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 font-semibold py-2.5 rounded-xl transition flex items-center justify-center gap-1.5">
+                    <i class="fa-regular fa-copy"></i> Salin Teks
+                </button>
+                <button type="button" onclick="window.print()" class="bg-brand-600 hover:bg-brand-700 text-white font-semibold py-2.5 rounded-xl shadow-sm transition flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-print"></i> Cetak / PDF
+                </button>
+            </div>
         </div>
     </div>
 
@@ -1150,13 +1376,14 @@
         const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxABXtM2amp1DhzshY_l5Foo6glj6a5F5Vrj8bkf9nRcKDNMRAdQ4RK8vzeb0eYr6p1/exec';
         const TARGET_DRIVE_FOLDER_ID = '1HB7iKbJ_68HaUI6kkJyVFABThux6XXdH';
 
-        // ================= KONFIGURASI SESI & LOCKOUT PIN =================
+        // ================= KONFIGURASI SESI, POLLING & LOCKOUT PIN =================
         const ADMIN_SESSION_DURATION_MS = 15 * 60 * 1000;
         const ADMIN_SESSION_STORAGE_KEY = 'buku_kas_admin_session_v1';
         const PIN_LOCKOUT_STORAGE_KEY = 'buku_kas_pin_lockout_until';
         const PIN_FAIL_STORAGE_KEY = 'buku_kas_pin_fail_count';
         const MAX_PIN_ATTEMPTS_CLIENT = 3;
         const PIN_LOCKOUT_DURATION_MS = 5 * 60 * 1000;
+        const POLL_INTERVAL_MS = 6000;
 
         const ADMIN_ONLY_ACTIONS = new Set([
             'extendSession',
@@ -1188,10 +1415,10 @@
         let hasInitialServerSync = false;
         let isSyncInFlight = false;
         let isMutating = false;
-        let pollTickCounter = 0;
         let consecutiveSyncFailures = 0;
         let nextRetryTimestamp = 0;
         let syncPulseTimeout = null;
+        const activeActionLocks = new Set();
 
         let activeBerandaSection = 'ringkasan';
 
@@ -1210,6 +1437,7 @@
         let isDateRangePanelOpen = false;
 
         let activeMemberStatusFilter = 'semua';
+        let activeAdminMemberStatusFilter = 'semua';
 
         let monthPickerContext = 'global';
         let adminAnggotaFilterActive = false;
@@ -1231,6 +1459,44 @@
 
         let donutChartInstance = null;
         let lineChartInstance = null;
+        let activeKuitansiText = '';
+
+        // ================= DEBOUNCE & ANTI DOUBLE-SUBMIT HELPER =================
+        function debounce(fn, delay = 220) {
+            let timer = null;
+            return function (...args) {
+                clearTimeout(timer);
+                timer = setTimeout(() => fn.apply(this, args), delay);
+            };
+        }
+
+        const debouncedRenderAnggotaBeranda = debounce(() => renderAnggotaBeranda(), 220);
+        const debouncedRenderAdminAnggota = debounce(() => renderAdminAnggota(), 220);
+
+        async function withActionLock(lockKey, btnOrId, taskFn) {
+            if (activeActionLocks.has(lockKey)) return null;
+            activeActionLocks.add(lockKey);
+
+            const btn = typeof btnOrId === 'string' ? document.getElementById(btnOrId) : btnOrId;
+            const prevDisabled = btn ? btn.disabled : false;
+            const prevHtml = btn ? btn.innerHTML : '';
+
+            if (btn) {
+                btn.disabled = true;
+                btn.classList.add('opacity-70', 'cursor-not-allowed');
+            }
+
+            try {
+                return await taskFn();
+            } finally {
+                activeActionLocks.delete(lockKey);
+                if (btn) {
+                    btn.disabled = prevDisabled;
+                    btn.classList.remove('opacity-70', 'cursor-not-allowed');
+                    if (prevHtml) btn.innerHTML = prevHtml;
+                }
+            }
+        }
 
         // ================= HELPER FORMAT BULAN SINGKAT =================
         function formatShortMonthYear(year = selectedYear, monthIndex = selectedMonth) {
@@ -1312,17 +1578,44 @@
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
-        // ================= BERSIHKAN CACHE LOKAL =================
+        // ================= ESTIMASI, BERSIHKAN CACHE VS MUAT ULANG DATA =================
+        function formatByteSize(bytes) {
+            const num = Number(bytes) || 0;
+            if (num <= 0) return '0 KB';
+            if (num < 1024) return `${num} B`;
+            if (num < 1024 * 1024) return `${(num / 1024).toFixed(1)} KB`;
+            if (num < 1024 * 1024 * 1024) return `${(num / (1024 * 1024)).toFixed(2)} MB`;
+            return `${(num / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+        }
+
+        function getLocalCacheBytesOnly() {
+            const cacheKeys = [
+                'buku_kas_saldo_awal',
+                'buku_kas_transaksi',
+                'buku_kas_anggota',
+                'buku_kas_rekening'
+            ];
+            let totalBytes = 0;
+            cacheKeys.forEach(k => {
+                try {
+                    const v = localStorage.getItem(k);
+                    if (v !== null) {
+                        totalBytes += (k.length + v.length) * 2;
+                    }
+                } catch (e) {}
+            });
+            return totalBytes;
+        }
+
+        function updateRealLocalCacheSize() {
+            const sizeEl = document.getElementById('realLocalCacheSizeDisplay');
+            if (!sizeEl) return;
+            const totalBytes = getLocalCacheBytesOnly();
+            sizeEl.innerText = formatByteSize(totalBytes);
+        }
+
         async function bersihkanCacheLokal() {
-            const btn = document.getElementById('btnClearLocalCache');
-            const origHtml = btn ? btn.innerHTML : '';
-
-            if (btn) {
-                btn.disabled = true;
-                btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-brand-600"></i> <span>Membersihkan & Memuat Ulang...</span>`;
-            }
-
-            try {
+            await withActionLock('clear_local_cache', 'btnClearLocalCache', async () => {
                 [
                     'buku_kas_saldo_awal',
                     'buku_kas_transaksi',
@@ -1334,19 +1627,33 @@
                     } catch (e) {}
                 });
 
+                if ('caches' in window) {
+                    try {
+                        const cacheNames = await caches.keys();
+                        await Promise.all(cacheNames.map(name => caches.delete(name)));
+                    } catch (e) {}
+                }
+
                 Object.keys(buktiFotoMemory).forEach(k => delete buktiFotoMemory[k]);
                 draftBuktiFoto = null;
                 currentDataVersion = null;
                 lastRenderedSnapshotSig = '';
                 lastChartSnapshotSig = '';
-                hasInitialServerSync = false;
-                consecutiveSyncFailures = 0;
-                nextRetryTimestamp = 0;
 
+                updateRealLocalCacheSize();
+                showToast('Cache lokal browser dibersihkan (0 KB). Klik "Muat Ulang Data" bila ingin menarik ulang dari Spreadsheet.', 'success');
+            });
+        }
+
+        async function muatUlangDariSpreadsheet() {
+            await withActionLock('reload_server_data', 'btnReloadServerData', async () => {
+                nextRetryTimestamp = 0;
+                consecutiveSyncFailures = 0;
+                showToast('Memuat ulang data segar dari Google Spreadsheet...', 'info');
                 await fetchAllFromSheet(false, true);
 
                 const inputKas = document.getElementById('inputKasAwal');
-                if (inputKas) inputKas.value = kasAwal;
+                if (inputKas) inputKas.value = kasAwal || 0;
                 const inputBank = document.getElementById('inputNamaBank');
                 if (inputBank) inputBank.value = infoRekening.bank || '';
                 const inputNoRek = document.getElementById('inputNoRek');
@@ -1356,17 +1663,9 @@
                 const inputWa = document.getElementById('inputWaBendahara');
                 if (inputWa) inputWa.value = infoRekening.waBendahara || '';
                 syncAdminRekPreview();
-
-                showToast('Cache lokal dibersihkan! Data terbaru dimuat dari Google Spreadsheet.', 'success');
-            } catch (err) {
-                console.error('Clear cache error:', err);
-                showToast('Cache lokal dibersihkan, namun gagal menyinkronkan ulang otomatis.', 'info');
-            } finally {
-                if (btn) {
-                    btn.disabled = false;
-                    btn.innerHTML = origHtml;
-                }
-            }
+                updateRealLocalCacheSize();
+                showToast('Data terbaru berhasil dimuat dari Google Spreadsheet!', 'success');
+            });
         }
 
         // ================= HELPER SESI ADMIN, LOCKOUT PIN & MASKING NOMOR HP =================
@@ -1527,13 +1826,13 @@
                     const p = a.periods[pk] || {};
                     const st = p.status || p.statusBayar || 'belum';
                     const bUrl = typeof p.buktiFoto === 'string' ? p.buktiFoto : (p.buktiFoto?.url || p.buktiFoto?.dataUrl || '');
-                    return `${pk}:${st}:${p.tanggalBayar || ''}:${p.tanggalDiajukan || ''}:${bUrl}`;
+                    return `${pk}:${st}:${p.tanggalBayar || ''}:${p.tanggalDiajukan || ''}:${p.alasanTolak || ''}:${bUrl}`;
                 }).join(',');
                 return `${a.id}|${a.nama}|${a.noHp || ''}|${a.noHpMasked || ''}|${a.iuran}|${a.tanggalDaftar || ''}|${pSig}`;
             }).join(';;');
 
             const rekSig = `${infoRekening.bank || ''}|${infoRekening.noRek || ''}|${infoRekening.atasNama || ''}|${infoRekening.waBendahara || ''}`;
-            const viewSig = `${berandaFilterActive}|${selectedYear}|${selectedMonth}|${filterStartDate}|${filterEndDate}|${activeMemberStatusFilter}|${activeTxFilter}|${isAdminSessionValid()}|${adminAnggotaFilterActive}|${adminAnggotaFilterYear}|${adminAnggotaFilterMonth}|${activeBerandaSection}`;
+            const viewSig = `${berandaFilterActive}|${selectedYear}|${selectedMonth}|${filterStartDate}|${filterEndDate}|${activeMemberStatusFilter}|${activeAdminMemberStatusFilter}|${activeTxFilter}|${isAdminSessionValid()}|${adminAnggotaFilterActive}|${adminAnggotaFilterYear}|${adminAnggotaFilterMonth}|${activeBerandaSection}`;
 
             return `${kasAwal}##${rekSig}##${txSig}##${angSig}##${viewSig}`;
         }
@@ -1546,7 +1845,7 @@
 
         function recordSyncFailure(err) {
             consecutiveSyncFailures++;
-            const backoffMs = Math.min(10000, 1000 * Math.pow(1.6, Math.min(consecutiveSyncFailures, 6)));
+            const backoffMs = Math.min(30000, 2000 * Math.pow(1.8, Math.min(consecutiveSyncFailures, 5)));
             nextRetryTimestamp = Date.now() + backoffMs;
             if (err && err.message === 'APPS_SCRIPT_AUTH_REQUIRED') {
                 setSyncBadge('auth_error');
@@ -1593,7 +1892,7 @@
             }
         }
 
-        // ================= API HELPER (OPTIMISTIC UI + RETRY + DIFFING) =================
+        // ================= API HELPER (OPTIMISTIC UI + EXPONENTIAL BACKOFF) =================
         async function callAppsScriptPost(payload, options = {}) {
             const { rollbackFn = null, maxRetries = 2 } = options;
             const actionName = payload && payload.action ? String(payload.action) : '';
@@ -1662,7 +1961,8 @@
                         lastError = err;
                         if (err.message === 'APPS_SCRIPT_AUTH_REQUIRED') break;
                         if (attempt < maxRetries) {
-                            await new Promise(r => setTimeout(r, 400 * (attempt + 1)));
+                            const backoffDelay = 600 * Math.pow(2, attempt);
+                            await new Promise(r => setTimeout(r, backoffDelay));
                         }
                     }
                 }
@@ -1725,6 +2025,7 @@
             }
         }
 
+        // ================= POLLING CERDAS 6 DETIK (HANYA GETALL SAAT VERSI BERUBAH) =================
         async function pollSheetFast() {
             if (document.hidden || isSyncInFlight || isMutating) return;
 
@@ -1738,18 +2039,7 @@
             }
 
             isSyncInFlight = true;
-            pollTickCounter++;
             try {
-                if (pollTickCounter % 3 === 0) {
-                    const fullJson = await fetchJsonSafe(buildGetAllUrl_());
-                    const validPayload = extractValidPayload(fullJson);
-                    if (validPayload) {
-                        applyServerPayload(validPayload);
-                        recordSyncSuccess();
-                    }
-                    return;
-                }
-
                 const ping = await fetchJsonSafe(`${APPS_SCRIPT_URL}?action=ping&_ts=${Date.now()}`);
 
                 if (ping && (ping.status === 'ok' || ping.status === 'success') && String(ping.version) !== String(currentDataVersion)) {
@@ -1806,6 +2096,9 @@
                         const prevBukti = extractBuktiObject(prev?.periods?.[pk]?.buktiFoto);
                         if (!curBukti && prevBukti) {
                             merged.periods[pk].buktiFoto = prevBukti;
+                        }
+                        if (!merged.periods[pk].alasanTolak && prev?.periods?.[pk]?.alasanTolak && merged.periods[pk].statusBayar === 'belum') {
+                            merged.periods[pk].alasanTolak = prev.periods[pk].alasanTolak;
                         }
                     });
 
@@ -1991,6 +2284,81 @@
             return 'belum';
         }
 
+        // ================= FILTER STATUS ANGGOTA DI PANEL ADMIN =================
+        function setAdminAnggotaStatusFilter(status) {
+            activeAdminMemberStatusFilter = status || 'semua';
+            updateAdminMemberStatusFilterStyles();
+            renderAdminAnggota();
+        }
+
+        function updateAdminMemberStatusFilterStyles() {
+            const map = {
+                semua: {
+                    id: 'btnAdminStatusSemua',
+                    badgeId: 'adminCountStatusSemua',
+                    activeBtn: 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-bold bg-white text-slate-800 shadow-sm transition whitespace-nowrap',
+                    inactiveBtn: 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium text-slate-600 hover:text-slate-900 transition whitespace-nowrap',
+                    activeBadge: 'px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-slate-200 text-slate-800 tabular-nums',
+                    inactiveBadge: 'px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-slate-200/80 text-slate-600 tabular-nums'
+                },
+                belum: {
+                    id: 'btnAdminStatusBelum',
+                    badgeId: 'adminCountStatusBelum',
+                    activeBtn: 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-bold bg-white text-rose-700 shadow-sm transition whitespace-nowrap',
+                    inactiveBtn: 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium text-slate-600 hover:text-rose-700 transition whitespace-nowrap',
+                    activeBadge: 'px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-700 tabular-nums',
+                    inactiveBadge: 'px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-slate-200/80 text-slate-600 tabular-nums'
+                },
+                pending: {
+                    id: 'btnAdminStatusPending',
+                    badgeId: 'adminCountStatusPending',
+                    activeBtn: 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-bold bg-white text-amber-800 shadow-sm transition whitespace-nowrap',
+                    inactiveBtn: 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium text-slate-600 hover:text-amber-700 transition whitespace-nowrap',
+                    activeBadge: 'px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 tabular-nums',
+                    inactiveBadge: 'px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-slate-200/80 text-slate-600 tabular-nums'
+                },
+                lunas: {
+                    id: 'btnAdminStatusLunas',
+                    badgeId: 'adminCountStatusLunas',
+                    activeBtn: 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-bold bg-white text-emerald-700 shadow-sm transition whitespace-nowrap',
+                    inactiveBtn: 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium text-slate-600 hover:text-emerald-700 transition whitespace-nowrap',
+                    activeBadge: 'px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-700 tabular-nums',
+                    inactiveBadge: 'px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-slate-200/80 text-slate-600 tabular-nums'
+                }
+            };
+
+            Object.entries(map).forEach(([key, cfg]) => {
+                const isSelected = key === activeAdminMemberStatusFilter;
+                const btn = document.getElementById(cfg.id);
+                const badge = document.getElementById(cfg.badgeId);
+                if (btn) btn.className = isSelected ? cfg.activeBtn : cfg.inactiveBtn;
+                if (badge) badge.className = isSelected ? cfg.activeBadge : cfg.inactiveBadge;
+            });
+        }
+
+        function updateAdminMemberStatusCounts(baseAdminList) {
+            const counts = { semua: baseAdminList.length, belum: 0, pending: 0, lunas: 0 };
+            baseAdminList.forEach(a => {
+                const pk = resolveMemberPeriodKeyForAdmin(a);
+                const st = getMemberPeriodData(a, pk).statusBayar || 'belum';
+                if (st === 'lunas') counts.lunas++;
+                else if (st === 'pending') counts.pending++;
+                else counts.belum++;
+            });
+
+            const ids = {
+                semua: 'adminCountStatusSemua',
+                belum: 'adminCountStatusBelum',
+                pending: 'adminCountStatusPending',
+                lunas: 'adminCountStatusLunas'
+            };
+            Object.entries(ids).forEach(([key, id]) => {
+                const el = document.getElementById(id);
+                if (el) el.innerText = counts[key];
+            });
+            updateAdminMemberStatusFilterStyles();
+        }
+
         // ================= HELPER COLLAPSIBLE & RENTANG TANGGAL =================
         function setDateRangePanelState(open) {
             isDateRangePanelOpen = Boolean(open);
@@ -2118,7 +2486,7 @@
             });
         }
 
-        // ================= HELPER WHATSAPP LINK & OPTIMISTIC UI =================
+        // ================= HELPER WHATSAPP LINK & PENGINGAT TAGIHAN =================
         function formatWaPhone(rawPhone) {
             let digits = String(rawPhone || '').replace(/\D/g, '');
             if (!digits) return '';
@@ -2130,12 +2498,24 @@
             return digits;
         }
 
-        function buildWhatsAppUrl(pesan) {
-            const cleanWa = formatWaPhone(infoRekening.waBendahara);
+        function buildWhatsAppUrl(pesan, targetPhone = '') {
+            const cleanWa = formatWaPhone(targetPhone || infoRekening.waBendahara);
             const encodedMsg = encodeURIComponent(pesan);
             return cleanWa
                 ? `https://wa.me/${cleanWa}?text=${encodedMsg}`
                 : `https://wa.me/?text=${encodedMsg}`;
+        }
+
+        function buildWhatsAppReminderUrl(member, periodKey) {
+            const [pkY, pkM] = String(periodKey || getCurrentMonthPeriodKey()).split('-');
+            const periodeStr = formatShortMonthYear(parseInt(pkY, 10) || selectedYear, (parseInt(pkM, 10) || 1) - 1);
+            const nominalStr = formatRupiah(member.iuran);
+            const rekInfo = (infoRekening.bank && infoRekening.noRek)
+                ? `\n\nTransfer ke Rekening Bendahara:\n*${infoRekening.bank}* - \`${infoRekening.noRek}\`\na.n. *${infoRekening.atasNama || '-'}*`
+                : '';
+
+            const pesan = `Halo *${member.nama}*,\n\nKami mengingatkan tagihan iuran *Buku Kas Modern* periode *${periodeStr}* sebesar *${nominalStr}* masih berstatus *Belum Bayar*.${rekInfo}\n\nMohon segera melakukan pembayaran dan unggah bukti transfer melalui aplikasi Buku Kas. Terima kasih!`;
+            return buildWhatsAppUrl(pesan, member.noHp || '');
         }
 
         function saveLocalCacheAndRender(options = {}) {
@@ -2149,6 +2529,8 @@
                 noHp: isAdminSessionValid() ? (a.noHp || '') : ''
             }));
             localStorage.setItem('buku_kas_anggota', JSON.stringify(cacheableAnggota));
+
+            updateRealLocalCacheSize();
 
             const currentSig = buildDataSnapshotSignature();
             if (!force && currentSig === lastRenderedSnapshotSig) {
@@ -2428,14 +2810,37 @@
         }
 
         function getFilteredAdminAnggotaList() {
-            if (!adminAnggotaFilterActive) {
-                return dataAnggota;
+            let list = adminAnggotaFilterActive
+                ? dataAnggota.filter(a => doesMemberMatchYearMonth(a, adminAnggotaFilterYear, adminAnggotaFilterMonth))
+                : [...dataAnggota];
+
+            const searchQuery = (document.getElementById('searchAdminAnggotaInput')?.value || '').trim().toLowerCase();
+            if (searchQuery) {
+                list = list.filter(a => {
+                    const namaMatch = String(a.nama || '').toLowerCase().includes(searchQuery);
+                    const hpMatch = String(a.noHp || a.noHpMasked || '').toLowerCase().includes(searchQuery);
+                    return namaMatch || hpMatch;
+                });
             }
-            return dataAnggota.filter(a => doesMemberMatchYearMonth(a, adminAnggotaFilterYear, adminAnggotaFilterMonth));
+
+            updateAdminMemberStatusCounts(list);
+
+            if (activeAdminMemberStatusFilter && activeAdminMemberStatusFilter !== 'semua') {
+                list = list.filter(a => {
+                    const pk = resolveMemberPeriodKeyForAdmin(a);
+                    const st = getMemberPeriodData(a, pk).statusBayar || 'belum';
+                    return st === activeAdminMemberStatusFilter;
+                });
+            }
+
+            return list;
         }
 
         function clearAdminAnggotaFilter() {
             adminAnggotaFilterActive = false;
+            activeAdminMemberStatusFilter = 'semua';
+            const searchAdminInput = document.getElementById('searchAdminAnggotaInput');
+            if (searchAdminInput) searchAdminInput.value = '';
             saveLocalCacheAndRender({ force: true });
             showToast(`Menampilkan semua anggota (Periode aktif: ${formatShortMonthYear(new Date().getFullYear(), new Date().getMonth())})`, 'info');
         }
@@ -2470,6 +2875,7 @@
                     statusBayar: 'belum',
                     tanggalBayar: null,
                     tanggalDiajukan: null,
+                    alasanTolak: '',
                     buktiFoto: null
                 };
             } else {
@@ -2498,12 +2904,15 @@
             dataAnggota = dataAnggota.map(a => ensureMemberPeriods(a));
             initCharts();
 
+            // Tampilan instan dari cache lokal sebelum jaringan merespons
             setSyncBadge('updating');
             saveLocalCacheAndRender({ force: true });
             syncAdminRekPreview();
+            updateRealLocalCacheSize();
 
-            await fetchAllFromSheet(false, true);
-            setInterval(pollSheetFast, 1200);
+            // Sinkronisasi latar belakang
+            fetchAllFromSheet(false, true);
+            setInterval(pollSheetFast, POLL_INTERVAL_MS);
 
             document.addEventListener('visibilitychange', () => {
                 if (!document.hidden) {
@@ -2516,6 +2925,9 @@
                 if (e.key === 'Escape') {
                     closeBuktiLightbox();
                     closeCornerMenuDrawer();
+                    closeTolakModal();
+                    closeRiwayatAnggotaModal();
+                    closeKuitansiModal();
                 }
             });
         });
@@ -2643,7 +3055,7 @@
             if (!bukti || !bukti.dataUrl) return '';
 
             return `
-                <button type="button" onclick="openBuktiLightbox('${escapeHtml(String(anggotaId))}', '${escapeHtml(String(pkParam))}')" class="relative z-10 inline-flex items-center gap-2 bg-indigo-50 hover:bg-indigo-100 active:scale-95 text-indigo-600 font-semibold text-xs pl-2.5 pr-3 py-1 rounded-full border border-indigo-200/80 transition shadow-2xs shrink-0 cursor-pointer" title="Lihat Bukti Foto">
+                <button type="button" onclick="openBuktiLightbox('${escapeHtml(String(anggotaId))}', '${escapeHtml(String(pkParam))}')" class="relative z-10 inline-flex items-center gap-1.5 bg-indigo-50 hover:bg-indigo-100 active:scale-95 text-indigo-600 font-semibold text-xs px-2.5 py-1 rounded-full border border-indigo-200/80 transition shadow-2xs shrink-0 cursor-pointer" title="Lihat Bukti Foto">
                     <i class="fa-regular fa-image text-indigo-500 pointer-events-none"></i>
                     <span class="pointer-events-none">Lihat</span>
                 </button>
@@ -2763,41 +3175,156 @@
         }
 
         async function hapusBuktiAnggota(anggotaId, periodKey = null) {
-            const anggota = dataAnggota.find(a => String(a.id) === String(anggotaId));
-            if (!anggota) return;
-            const pk = periodKey || getPeriodKey();
-            const pData = getMemberPeriodData(anggota, pk);
+            await withActionLock(`hapus_bukti_${anggotaId}_${periodKey}`, null, async () => {
+                const anggota = dataAnggota.find(a => String(a.id) === String(anggotaId));
+                if (!anggota) return;
+                const pk = periodKey || getPeriodKey();
+                const pData = getMemberPeriodData(anggota, pk);
 
-            const prevPeriodBukti = pData.buktiFoto ? { ...pData.buktiFoto } : null;
-            const prevTopBukti = anggota.buktiFoto ? { ...anggota.buktiFoto } : null;
-            const prevName = anggota.buktiFotoName || '';
-            const prevUrl = anggota.buktiFotoUrl || '';
+                const prevPeriodBukti = pData.buktiFoto ? { ...pData.buktiFoto } : null;
+                const prevTopBukti = anggota.buktiFoto ? { ...anggota.buktiFoto } : null;
+                const prevName = anggota.buktiFotoName || '';
+                const prevUrl = anggota.buktiFotoUrl || '';
 
-            pData.buktiFoto = null;
-            anggota.buktiFoto = null;
-            anggota.buktiFotoName = '';
-            anggota.buktiFotoUrl = '';
-            delete buktiFotoMemory[anggota.id];
-            delete buktiFotoMemory[`${anggota.id}__${pk}`];
+                pData.buktiFoto = null;
+                anggota.buktiFoto = null;
+                anggota.buktiFotoName = '';
+                anggota.buktiFotoUrl = '';
+                delete buktiFotoMemory[anggota.id];
+                delete buktiFotoMemory[`${anggota.id}__${pk}`];
 
-            closeBuktiLightbox();
-            saveLocalCacheAndRender({ force: true });
+                closeBuktiLightbox();
+                saveLocalCacheAndRender({ force: true });
 
-            const res = await callAppsScriptPost({
-                action: 'hapusBukti',
-                anggotaId: anggota.id,
-                periodKey: pk
-            }, {
-                rollbackFn: () => {
-                    pData.buktiFoto = prevPeriodBukti;
-                    anggota.buktiFoto = prevTopBukti;
-                    anggota.buktiFotoName = prevName;
-                    anggota.buktiFotoUrl = prevUrl;
+                const res = await callAppsScriptPost({
+                    action: 'hapusBukti',
+                    anggotaId: anggota.id,
+                    periodKey: pk
+                }, {
+                    rollbackFn: () => {
+                        pData.buktiFoto = prevPeriodBukti;
+                        anggota.buktiFoto = prevTopBukti;
+                        anggota.buktiFotoName = prevName;
+                        anggota.buktiFotoUrl = prevUrl;
+                    }
+                });
+                if (res && res.status === 'success') {
+                    showToast('Bukti foto berhasil dihapus', 'success');
                 }
             });
-            if (res && res.status === 'success') {
-                showToast('Bukti foto berhasil dihapus', 'success');
-            }
+        }
+
+        // ================= RIWAYAT IURAN BULANAN PER ANGGOTA & KUITANSI LUNAS =================
+        function openRiwayatAnggotaModal(anggotaId) {
+            const anggota = dataAnggota.find(a => String(a.id) === String(anggotaId));
+            if (!anggota) return;
+            ensureMemberPeriods(anggota);
+
+            document.getElementById('riwayatAnggotaNama').innerText = anggota.nama;
+            document.getElementById('riwayatAnggotaMeta').innerText = `Iuran: ${formatRupiah(anggota.iuran)} / bulan · Terdaftar: ${formatTanggal(anggota.tanggalDaftar)}`;
+
+            const allPeriods = collectAllPeriodKeysForExport();
+            const startPk = getMemberStartPeriodKey(anggota);
+            const relevantPeriods = allPeriods.filter(pk => !startPk || pk >= startPk || Boolean(anggota.periods?.[pk]));
+            const sortedPeriodsDesc = [...relevantPeriods].sort().reverse();
+
+            let countLunas = 0;
+            let countPending = 0;
+            let countBelum = 0;
+
+            const bodyEl = document.getElementById('riwayatAnggotaBody');
+            bodyEl.innerHTML = '';
+
+            sortedPeriodsDesc.forEach(pk => {
+                const pData = getMemberPeriodData(anggota, pk);
+                const st = pData.statusBayar || 'belum';
+                const periodLabel = formatPeriodKeyToShort(pk);
+
+                if (st === 'lunas') countLunas++;
+                else if (st === 'pending') countPending++;
+                else countBelum++;
+
+                let statusChip = '';
+                let actionBtn = '';
+                if (st === 'lunas') {
+                    statusChip = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-700">Sudah Lunas</span>`;
+                    actionBtn = `<button type="button" onclick="openKuitansiModal('${escapeHtml(String(anggota.id))}', '${escapeHtml(String(pk))}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold px-2.5 py-1 rounded-lg transition inline-flex items-center gap-1"><i class="fa-solid fa-receipt"></i> Kuitansi</button>`;
+                } else if (st === 'pending') {
+                    statusChip = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800">Menunggu Konfirmasi</span>`;
+                    actionBtn = `<button type="button" onclick="closeRiwayatAnggotaModal(); openTagihanModal('${escapeHtml(String(anggota.id))}', '${escapeHtml(String(pk))}')" class="bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-[11px] font-semibold px-2.5 py-1 rounded-lg transition">Rincian</button>`;
+                } else {
+                    statusChip = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-700">Belum Bayar</span>`;
+                    actionBtn = `<button type="button" onclick="closeRiwayatAnggotaModal(); openBayarModal('${escapeHtml(String(anggota.id))}', '${escapeHtml(String(pk))}')" class="bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold px-2.5 py-1 rounded-lg transition">Bayar</button>`;
+                }
+
+                const noteLine = st === 'lunas'
+                    ? (pData.tanggalBayar ? `Lunas tgl ${formatTanggal(pData.tanggalBayar)}` : 'Terkonfirmasi lunas')
+                    : (st === 'pending'
+                        ? (pData.tanggalDiajukan ? `Diajukan tgl ${formatTanggal(pData.tanggalDiajukan)}` : 'Menunggu verifikasi admin')
+                        : (pData.alasanTolak ? `Ditolak: ${escapeHtml(pData.alasanTolak)}` : 'Menunggu pembayaran'));
+
+                const itemDiv = document.createElement('div');
+                itemDiv.className = "bg-white border border-slate-200/90 rounded-2xl p-3 flex items-center justify-between gap-2";
+                itemDiv.innerHTML = `
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-slate-900 text-xs">${periodLabel}</span>
+                            ${statusChip}
+                        </div>
+                        <p class="text-[11px] ${pData.alasanTolak && st === 'belum' ? 'text-rose-600 font-medium' : 'text-slate-500'} truncate mt-0.5">${noteLine}</p>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <span class="text-xs font-bold text-slate-800 hidden sm:inline">${formatRupiah(anggota.iuran)}</span>
+                        ${actionBtn}
+                    </div>
+                `;
+                bodyEl.appendChild(itemDiv);
+            });
+
+            document.getElementById('riwayatCountLunas').innerText = `${countLunas} bln`;
+            document.getElementById('riwayatCountPending').innerText = `${countPending} bln`;
+            document.getElementById('riwayatCountBelum').innerText = `${countBelum} bln`;
+
+            document.getElementById('riwayatAnggotaModal').classList.remove('hidden');
+        }
+
+        function closeRiwayatAnggotaModal() {
+            document.getElementById('riwayatAnggotaModal')?.classList.add('hidden');
+        }
+
+        function openKuitansiModal(anggotaId, periodKey) {
+            const anggota = dataAnggota.find(a => String(a.id) === String(anggotaId));
+            if (!anggota) return;
+
+            const pk = periodKey || resolveMemberPeriodKeyForBeranda(anggota);
+            const pData = getMemberPeriodData(anggota, pk);
+            const periodeLabel = formatPeriodKeyToShort(pk);
+            const nominalStr = formatRupiah(anggota.iuran);
+            const tglLunasStr = pData.tanggalBayar ? formatTanggal(pData.tanggalBayar) : formatTanggal(new Date().toISOString().split('T')[0]);
+            const noKuitansi = `KW-${pk.replace('-', '')}-${String(anggota.id).replace(/[^a-zA-Z0-9]/g, '').slice(-4).toUpperCase()}`;
+            const bendaharaStr = infoRekening.atasNama ? `Bendahara (${infoRekening.atasNama})` : 'Bendahara Kas';
+
+            document.getElementById('kuitansiNo').innerText = noKuitansi;
+            document.getElementById('kuitansiNama').innerText = anggota.nama;
+            document.getElementById('kuitansiKeperluan').innerText = `Iuran Kas Periode ${periodeLabel}`;
+            document.getElementById('kuitansiTanggal').innerText = tglLunasStr;
+            document.getElementById('kuitansiBendahara').innerText = bendaharaStr;
+            document.getElementById('kuitansiNominal').innerText = nominalStr;
+
+            activeKuitansiText = `KUITANSI PEMBAYARAN LUNAS — BUKU KAS MODERN\nNo. Kuitansi: ${noKuitansi}\nNama Anggota: ${anggota.nama}\nKeperluan: Iuran Kas Periode ${periodeLabel}\nNominal: ${nominalStr}\nStatus: LUNAS (${tglLunasStr})\nPenerima: ${bendaharaStr}`;
+
+            document.getElementById('kuitansiModal').classList.remove('hidden');
+        }
+
+        function closeKuitansiModal() {
+            document.getElementById('kuitansiModal')?.classList.add('hidden');
+        }
+
+        function copyKuitansiTeks() {
+            if (!activeKuitansiText) return;
+            navigator.clipboard.writeText(activeKuitansiText).then(() => {
+                showToast('Teks kuitansi lunas berhasil disalin!', 'success');
+            });
         }
 
         // ================= EXPORT EXCEL TRANSAKSI =================
@@ -3169,18 +3696,22 @@
             } else if (subTab === 'kasAwal') {
                 document.getElementById('adminSubKasAwal').classList.remove('hidden');
                 document.getElementById('subTabKasAwal').className = "px-4 py-2 text-xs font-bold rounded-xl bg-brand-600 text-white shadow-sm transition flex items-center gap-2 whitespace-nowrap relative";
-                document.getElementById('inputKasAwal').value = kasAwal;
+                document.getElementById('inputKasAwal').value = kasAwal || 0;
                 document.getElementById('inputNamaBank').value = infoRekening.bank || '';
                 document.getElementById('inputNoRek').value = infoRekening.noRek || '';
                 document.getElementById('inputAtasNama').value = infoRekening.atasNama || '';
                 document.getElementById('inputWaBendahara').value = infoRekening.waBendahara || '';
                 syncAdminRekPreview();
+                updateRealLocalCacheSize();
             }
             updatePendingBadge();
         }
 
         function updatePendingBadge() {
-            const visibleMembers = getFilteredAdminAnggotaList();
+            const visibleMembers = adminAnggotaFilterActive
+                ? dataAnggota.filter(a => doesMemberMatchYearMonth(a, adminAnggotaFilterYear, adminAnggotaFilterMonth))
+                : dataAnggota;
+
             const pendingCount = visibleMembers.filter(a => {
                 const pk = resolveMemberPeriodKeyForAdmin(a);
                 return getMemberPeriodData(a, pk).statusBayar === 'pending';
@@ -3230,28 +3761,30 @@
         async function hapusInfoRekening() {
             if (!confirm('Hapus informasi rekening bendahara saat ini dari Spreadsheet?')) return;
 
-            const prevRek = { ...infoRekening };
-            const emptyRek = { bank: '', noRek: '', atasNama: '', waBendahara: '' };
-            infoRekening = { ...emptyRek };
-            saveLocalCacheAndRender({ force: true });
+            await withActionLock('hapus_info_rekening', null, async () => {
+                const prevRek = { ...infoRekening };
+                const emptyRek = { bank: '', noRek: '', atasNama: '', waBendahara: '' };
+                infoRekening = { ...emptyRek };
+                saveLocalCacheAndRender({ force: true });
 
-            const res = await callAppsScriptPost(
-                { action: 'deleteMetodePembayaran' },
-                {
-                    rollbackFn: () => {
-                        infoRekening = prevRek;
+                const res = await callAppsScriptPost(
+                    { action: 'deleteMetodePembayaran' },
+                    {
+                        rollbackFn: () => {
+                            infoRekening = prevRek;
+                        }
                     }
-                }
-            );
+                );
 
-            if (res.status === 'success') {
-                document.getElementById('inputNamaBank').value = '';
-                document.getElementById('inputNoRek').value = '';
-                document.getElementById('inputAtasNama').value = '';
-                document.getElementById('inputWaBendahara').value = '';
-                syncAdminRekPreview();
-                showToast('Info rekening bendahara telah dihapus dari Spreadsheet', 'info');
-            }
+                if (res.status === 'success') {
+                    document.getElementById('inputNamaBank').value = '';
+                    document.getElementById('inputNoRek').value = '';
+                    document.getElementById('inputAtasNama').value = '';
+                    document.getElementById('inputWaBendahara').value = '';
+                    syncAdminRekPreview();
+                    showToast('Info rekening bendahara telah dihapus dari Spreadsheet', 'info');
+                }
+            });
         }
 
         // ================= ADMIN PIN AUTHENTICATION =================
@@ -3351,8 +3884,10 @@
                 document.getElementById('headerAdminBadge').classList.remove('hidden');
                 document.getElementById('navAdminDot').classList.remove('hidden');
                 showToast('Login Admin Berhasil!', 'success');
-                await fetchAllFromSheet(true, true);
+
+                // Langsung buka layar Admin menggunakan cache lokal sementara menyinkronkan penuh di latar belakang
                 showAdminView();
+                fetchAllFromSheet(true, true);
             } else {
                 const errorBox = document.getElementById('pinErrorAlert');
                 const errorMsgEl = document.getElementById('pinErrorMsg');
@@ -3417,23 +3952,21 @@
                 return;
             }
 
-            const btn = document.getElementById('btnSaveNewPin');
-            btn.disabled = true;
-            btn.innerText = 'Menyimpan...';
+            await withActionLock('change_pin', 'btnSaveNewPin', async () => {
+                const btn = document.getElementById('btnSaveNewPin');
+                btn.innerText = 'Menyimpan...';
 
-            const res = await callAppsScriptPost({
-                action: 'changePin',
-                oldPin: oldPin,
-                newPin: newPin
+                const res = await callAppsScriptPost({
+                    action: 'changePin',
+                    oldPin: oldPin,
+                    newPin: newPin
+                });
+
+                if (res.status === 'success') {
+                    showToast('PIN Admin berhasil diperbarui di Spreadsheet!', 'success');
+                    closeChangePinModal();
+                }
             });
-
-            btn.disabled = false;
-            btn.innerText = 'Simpan PIN';
-
-            if (res.status === 'success') {
-                showToast('PIN Admin berhasil diperbarui di Spreadsheet!', 'success');
-                closeChangePinModal();
-            }
         }
 
         // ================= MONTH-YEAR PICKER LOGIC =================
@@ -3711,6 +4244,8 @@
                 const status = pData.statusBayar;
                 const buktiPill = renderBuktiLihatPill(a.id, pk);
                 const phoneDisplay = escapeHtml(getDisplayPhoneNumber(a));
+                const safeId = escapeHtml(String(a.id));
+                const safePk = escapeHtml(String(pk));
 
                 let badgeHtml = '';
                 let actionButtonsHtml = '';
@@ -3720,8 +4255,11 @@
                     actionButtonsHtml = `
                         <div class="flex items-center gap-1.5">
                             ${buktiPill}
-                            <button onclick="openTagihanModal('${escapeHtml(String(a.id))}', '${escapeHtml(String(pk))}')" class="bg-slate-200/80 hover:bg-slate-300 active:scale-95 text-slate-700 text-[11px] font-semibold px-3 py-1.5 rounded-xl transition flex items-center gap-1">
-                                <i class="fa-solid fa-receipt"></i> Bukti Lunas
+                            <button type="button" onclick="openRiwayatAnggotaModal('${safeId}')" class="bg-white hover:bg-slate-100 border border-slate-200 active:scale-95 text-slate-600 text-[11px] font-semibold px-2.5 py-1.5 rounded-xl transition" title="Riwayat Iuran Bulanan">
+                                <i class="fa-solid fa-clock-rotate-left"></i>
+                            </button>
+                            <button type="button" onclick="openKuitansiModal('${safeId}', '${safePk}')" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-[11px] font-semibold px-2.5 py-1.5 rounded-xl transition flex items-center gap-1">
+                                <i class="fa-solid fa-receipt"></i> Kuitansi
                             </button>
                         </div>`;
                 } else if (status === 'pending') {
@@ -3729,11 +4267,14 @@
                     actionButtonsHtml = `
                         <div class="flex items-center gap-1.5">
                             ${buktiPill}
-                            <button onclick="openTagihanModal('${escapeHtml(String(a.id))}', '${escapeHtml(String(pk))}')" class="bg-white hover:bg-slate-100 border border-slate-200 active:scale-95 text-slate-700 text-[11px] font-semibold px-2.5 py-1.5 rounded-xl transition" title="Lihat Rincian Tagihan">
+                            <button type="button" onclick="openRiwayatAnggotaModal('${safeId}')" class="bg-white hover:bg-slate-100 border border-slate-200 active:scale-95 text-slate-600 text-[11px] font-semibold px-2 py-1.5 rounded-xl transition" title="Riwayat Iuran Bulanan">
+                                <i class="fa-solid fa-clock-rotate-left"></i>
+                            </button>
+                            <button type="button" onclick="openTagihanModal('${safeId}', '${safePk}')" class="bg-white hover:bg-slate-100 border border-slate-200 active:scale-95 text-slate-700 text-[11px] font-semibold px-2 py-1.5 rounded-xl transition" title="Lihat Rincian Tagihan">
                                 <i class="fa-solid fa-file-invoice"></i>
                             </button>
                             <span class="bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold px-2.5 py-1.5 rounded-xl flex items-center gap-1">
-                                <i class="fa-solid fa-hourglass-half"></i> Menunggu Admin
+                                <i class="fa-solid fa-hourglass-half"></i> Menunggu
                             </span>
                         </div>`;
                 } else {
@@ -3741,22 +4282,35 @@
                     actionButtonsHtml = `
                         <div class="flex items-center gap-1.5">
                             ${buktiPill}
-                            <button onclick="openTagihanModal('${escapeHtml(String(a.id))}', '${escapeHtml(String(pk))}')" class="bg-white hover:bg-slate-100 border border-slate-200 active:scale-95 text-slate-700 text-[11px] font-semibold px-2.5 py-1.5 rounded-xl transition" title="Lihat Rincian Tagihan">
+                            <button type="button" onclick="openRiwayatAnggotaModal('${safeId}')" class="bg-white hover:bg-slate-100 border border-slate-200 active:scale-95 text-slate-600 text-[11px] font-semibold px-2 py-1.5 rounded-xl transition" title="Riwayat Iuran Bulanan">
+                                <i class="fa-solid fa-clock-rotate-left"></i>
+                            </button>
+                            <button type="button" onclick="openTagihanModal('${safeId}', '${safePk}')" class="bg-white hover:bg-slate-100 border border-slate-200 active:scale-95 text-slate-700 text-[11px] font-semibold px-2 py-1.5 rounded-xl transition" title="Lihat Rincian Tagihan">
                                 <i class="fa-solid fa-file-invoice"></i>
                             </button>
-                            <button onclick="openBayarModal('${escapeHtml(String(a.id))}', '${escapeHtml(String(pk))}')" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-[11px] font-bold px-3 py-1.5 rounded-xl shadow-sm transition flex items-center gap-1">
+                            <button type="button" onclick="openBayarModal('${safeId}', '${safePk}')" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-[11px] font-bold px-3 py-1.5 rounded-xl shadow-sm transition flex items-center gap-1">
                                 <i class="fa-solid fa-wallet"></i> Bayar
                             </button>
                         </div>`;
                 }
 
+                const rejectionBannerHtml = (status === 'belum' && pData.alasanTolak)
+                    ? `<div class="bg-rose-50 border border-rose-200/80 text-rose-700 text-[10px] px-2.5 py-1.5 rounded-xl flex items-start gap-1.5">
+                        <i class="fa-solid fa-circle-exclamation mt-0.5 shrink-0"></i>
+                        <span class="line-clamp-2">Ditolak: ${escapeHtml(pData.alasanTolak)}</span>
+                       </div>`
+                    : '';
+
                 card.innerHTML = `
-                    <div class="flex items-start justify-between gap-2">
-                        <div>
-                            <h4 class="font-bold text-slate-900 text-xs">${escapeHtml(a.nama)}</h4>
-                            <p class="text-[11px] text-slate-500 font-mono">${phoneDisplay}</p>
+                    <div class="space-y-2">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <h4 class="font-bold text-slate-900 text-xs">${escapeHtml(a.nama)}</h4>
+                                <p class="text-[11px] text-slate-500 font-mono">${phoneDisplay}</p>
+                            </div>
+                            ${badgeHtml}
                         </div>
-                        ${badgeHtml}
+                        ${rejectionBannerHtml}
                     </div>
 
                     <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200/60 text-xs">
@@ -3830,6 +4384,16 @@
             document.getElementById('modalTagihanPeriode').innerText = `Periode: ${periodeStr}`;
             document.getElementById('modalTagihanNominal').innerText = nominalFormatted;
 
+            const penolakanBox = document.getElementById('modalTagihanPenolakanBox');
+            const alasanTolakEl = document.getElementById('modalTagihanAlasanTolak');
+            if (pData.statusBayar === 'belum' && pData.alasanTolak) {
+                alasanTolakEl.innerText = pData.alasanTolak;
+                penolakanBox.classList.remove('hidden');
+            } else {
+                alasanTolakEl.innerText = '';
+                penolakanBox.classList.add('hidden');
+            }
+
             const buktiRow = document.getElementById('modalTagihanBuktiRow');
             const buktiPillEl = document.getElementById('modalTagihanBuktiPill');
             const pillHtml = renderBuktiLihatPill(anggota.id, pk);
@@ -3851,47 +4415,44 @@
             const actionsBox = document.getElementById('modalTagihanActions');
 
             if (pData.statusBayar === 'lunas') {
-                statusBadge.className = "px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-700 text-xs font-bold inline-block";
-                statusBadge.innerText = "Sudah Lunas";
-                document.getElementById('modalTagihanTanggal').innerText = pData.tanggalBayar ? formatTanggal(pData.tanggalBayar) : 'Sudah Diterima';
-                document.getElementById('modalTagihanCatatan').innerText = "Terima kasih! Pembayaran iuran kas telah dikonfirmasi dan tercatat oleh bendahara.";
+                statusBadge.innerText = "SUDAH BAYAR";
+                statusBadge.className = "font-extrabold text-emerald-600";
+                document.getElementById('modalTagihanTanggal').innerText = pData.tanggalBayar ? formatTanggal(pData.tanggalBayar) : "Terkonfirmasi";
+                document.getElementById('modalTagihanCatatan').innerText = "Pembayaran telah diterima dan tercatat dalam kas bulan ini.";
                 actionsBox.innerHTML = `
-                    <button type="button" onclick="closeTagihanModal()" class="flex-1 bg-slate-800 hover:bg-slate-900 text-white font-semibold py-2.5 rounded-xl text-xs shadow-sm transition">
+                    <button type="button" onclick="closeTagihanModal()" class="w-1/2 bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold py-2.5 rounded-xl text-xs transition">
                         Tutup
                     </button>
-                    <a href="${escapeHtml(waHref)}" target="_blank" rel="noopener noreferrer" class="flex-1 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-semibold py-2.5 px-3 rounded-xl text-xs shadow-sm transition flex items-center justify-center gap-1.5 text-center">
-                        <i class="fa-brands fa-whatsapp text-sm"></i>
-                        <span>Konfirmasi WhatsApp</span>
-                    </a>`;
+                    <button type="button" onclick="closeTagihanModal(); openKuitansiModal('${escapeHtml(String(anggota.id))}', '${escapeHtml(String(pk))}')" class="w-1/2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl text-xs shadow-sm transition flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-receipt"></i> Kuitansi Lunas
+                    </button>
+                `;
             } else if (pData.statusBayar === 'pending') {
-                statusBadge.className = "px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 text-xs font-bold inline-block";
-                statusBadge.innerText = "Menunggu Konfirmasi Admin";
-                document.getElementById('modalTagihanTanggal').innerText = pData.tanggalDiajukan ? `Diajukan ${formatTanggal(pData.tanggalDiajukan)}` : 'Menunggu Verifikasi';
-                document.getElementById('modalTagihanCatatan').innerText = "Konfirmasi pembayaran sudah dikirim. Menunggu verifikasi dari admin/bendahara.";
+                statusBadge.innerText = "MENUNGGU KONFIRMASI ADMIN";
+                statusBadge.className = "font-extrabold text-amber-700";
+                document.getElementById('modalTagihanTanggal').innerText = pData.tanggalDiajukan ? `Diajukan tgl ${formatTanggal(pData.tanggalDiajukan)}` : "Menunggu verifikasi";
+                document.getElementById('modalTagihanCatatan').innerText = "Konfirmasi transfer telah dikirim. Menunggu pengecekan mutasi oleh Bendahara / Admin.";
                 actionsBox.innerHTML = `
-                    <button type="button" onclick="closeTagihanModal()" class="flex-1 bg-slate-800 hover:bg-slate-900 text-white font-semibold py-2.5 rounded-xl text-xs shadow-sm transition">
+                    <button type="button" onclick="closeTagihanModal()" class="w-1/2 bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold py-2.5 rounded-xl text-xs transition">
                         Tutup
                     </button>
-                    <a href="${escapeHtml(waHref)}" target="_blank" rel="noopener noreferrer" class="flex-1 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-semibold py-2.5 px-3 rounded-xl text-xs shadow-sm transition flex items-center justify-center gap-1.5 text-center">
-                        <i class="fa-brands fa-whatsapp text-sm"></i>
-                        <span>Konfirmasi WhatsApp</span>
-                    </a>`;
-            } else {
-                statusBadge.className = "px-2.5 py-1 rounded-lg bg-rose-100 text-rose-700 text-xs font-bold inline-block";
-                statusBadge.innerText = "Belum Bayar";
-                document.getElementById('modalTagihanTanggal').innerText = "Belum Ada";
-                document.getElementById('modalTagihanCatatan').innerText = "Mohon segera melakukan pembayaran iuran ke bendahara kas.";
-                actionsBox.innerHTML = `
-                    <button type="button" onclick="closeTagihanModal()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2.5 px-3.5 rounded-xl text-xs transition">
-                        Tutup
-                    </button>
-                    <a href="${escapeHtml(waHref)}" target="_blank" rel="noopener noreferrer" class="flex-1 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 font-semibold py-2.5 px-3 rounded-xl text-xs transition flex items-center justify-center gap-1.5 text-center">
-                        <i class="fa-brands fa-whatsapp text-sm"></i>
-                        <span>Konfirmasi WA</span>
+                    <a href="${waHref}" target="_blank" rel="noopener noreferrer" class="w-1/2 bg-[#25D366] hover:bg-[#20bd5a] text-white font-semibold py-2.5 rounded-xl text-xs shadow-sm transition flex items-center justify-center gap-1.5 text-center">
+                        <i class="fa-brands fa-whatsapp text-sm"></i> Chat Bendahara
                     </a>
-                    <button type="button" onclick="closeTagihanModal(); openBayarModal('${escapeHtml(String(anggota.id))}', '${escapeHtml(String(pk))}')" class="flex-1 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold py-2.5 px-3 rounded-xl text-xs shadow-md transition flex items-center justify-center gap-1.5">
-                        <i class="fa-solid fa-wallet"></i> Bayar
-                    </button>`;
+                `;
+            } else {
+                statusBadge.innerText = "BELUM BAYAR";
+                statusBadge.className = "font-extrabold text-rose-600";
+                document.getElementById('modalTagihanTanggal').innerText = "-";
+                document.getElementById('modalTagihanCatatan').innerText = `Silakan lakukan pembayaran sebesar ${nominalFormatted} kepada bendahara atau klik tombol Bayar Sekarang.`;
+                actionsBox.innerHTML = `
+                    <button type="button" onclick="closeTagihanModal()" class="w-1/3 bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold py-2.5 rounded-xl text-xs transition">
+                        Tutup
+                    </button>
+                    <button type="button" onclick="closeTagihanModal(); openBayarModal('${escapeHtml(String(anggota.id))}', '${escapeHtml(String(pk))}')" class="w-2/3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl text-xs shadow-md transition flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-wallet"></i> Bayar Sekarang
+                    </button>
+                `;
             }
 
             document.getElementById('tagihanModal').classList.remove('hidden');
@@ -3901,38 +4462,36 @@
             document.getElementById('tagihanModal').classList.add('hidden');
         }
 
-        // ================= MODAL BAYAR TAGIHAN (OPTIMISTIC + DRIVE) =================
-        let activeBayarAnggota = null;
-        let activeBayarPeriodKey = null;
-
+        // ================= MODAL PEMBAYARAN & UPLOAD BUKTI =================
         function openBayarModal(anggotaId, periodKey = null) {
             const anggota = dataAnggota.find(a => String(a.id) === String(anggotaId));
             if (!anggota) return;
-            activeBayarAnggota = anggota;
-            activeBayarPeriodKey = periodKey || resolveMemberPeriodKeyForBeranda(anggota);
 
-            const [pkY, pkM] = activeBayarPeriodKey.split('-');
+            const pk = periodKey || resolveMemberPeriodKeyForBeranda(anggota);
+            const [pkY, pkM] = pk.split('-');
             const periodeStr = formatShortMonthYear(parseInt(pkY, 10) || selectedYear, (parseInt(pkM, 10) || 1) - 1);
 
-            const existingBukti = resolveMemberBukti(anggota, activeBayarPeriodKey);
+            const nominalFormatted = formatRupiah(anggota.iuran);
+
+            const existingBukti = resolveMemberBukti(anggota, pk);
             draftBuktiFoto = existingBukti ? { ...existingBukti, isNew: false } : null;
             renderBuktiDraftUI();
-
-            const nominalFormatted = formatRupiah(anggota.iuran);
 
             document.getElementById('bayarModalNama').innerText = anggota.nama;
             document.getElementById('bayarModalPeriode').innerText = `Periode: ${periodeStr}`;
             document.getElementById('bayarModalNominal').innerText = nominalFormatted;
 
-            document.getElementById('bayarBankName').innerText = infoRekening.bank || '-';
-            document.getElementById('bayarNoRek').innerText = infoRekening.noRek || '-';
-            document.getElementById('bayarAtasNama').innerText = infoRekening.atasNama ? `a.n. ${infoRekening.atasNama}` : 'a.n. -';
+            const bankEl = document.getElementById('bayarBankName');
+            const noRekEl = document.getElementById('bayarNoRek');
+            const atasNamaEl = document.getElementById('bayarAtasNama');
+            const hasRek = infoRekening.bank || infoRekening.noRek || infoRekening.atasNama;
 
-            const btnTandai = document.getElementById('btnKonfirmasiLunasLangsung');
-            btnTandai.innerHTML = `<i class="fa-solid fa-hourglass-half"></i> <span>Saya Sudah Transfer (Menunggu Konfirmasi)</span>`;
-            btnTandai.onclick = async () => {
-                await ajukanMenungguKonfirmasi(anggota.id, activeBayarPeriodKey);
-            };
+            bankEl.innerText = infoRekening.bank || (hasRek ? '-' : 'Belum Diatur');
+            noRekEl.innerText = infoRekening.noRek || '-';
+            atasNamaEl.innerText = infoRekening.atasNama ? `a.n. ${infoRekening.atasNama}` : (hasRek ? 'a.n. -' : 'Hubungi Bendahara');
+
+            const btnPending = document.getElementById('btnKonfirmasiLunasLangsung');
+            btnPending.onclick = () => ajukanKonfirmasiMember(anggota.id, pk);
 
             document.getElementById('bayarModal').classList.remove('hidden');
         }
@@ -3940,155 +4499,291 @@
         function closeBayarModal() {
             document.getElementById('bayarModal').classList.add('hidden');
             draftBuktiFoto = null;
-            activeBayarAnggota = null;
-            activeBayarPeriodKey = null;
         }
 
         function copyNoRek() {
-            const rekText = document.getElementById('bayarNoRek')?.innerText !== '-'
-                ? document.getElementById('bayarNoRek').innerText
-                : (document.getElementById('adminPreviewNoRek')?.innerText || infoRekening.noRek);
-            if (!rekText || rekText === '-') {
-                showToast('Nomor rekening belum tersedia', 'error');
+            const noRek = infoRekening.noRek || '';
+            if (!noRek) {
+                showToast('Nomor rekening belum diisi oleh Admin', 'error');
                 return;
             }
-            navigator.clipboard.writeText(rekText).then(() => {
-                showToast('Nomor rekening berhasil disalin!', 'success');
+            navigator.clipboard.writeText(noRek).then(() => {
+                showToast(`Nomor rekening ${noRek} berhasil disalin!`, 'success');
             });
         }
 
-        async function ajukanMenungguKonfirmasi(anggotaId, targetPeriodKey = null) {
-            const anggota = dataAnggota.find(a => String(a.id) === String(anggotaId));
-            if (!anggota) return;
+        async function ajukanKonfirmasiMember(anggotaId, periodKey = null) {
+            await withActionLock(`ajukan_konfirmasi_${anggotaId}_${periodKey}`, 'btnKonfirmasiLunasLangsung', async () => {
+                const anggota = dataAnggota.find(a => String(a.id) === String(anggotaId));
+                if (!anggota) return;
 
-            const periodKey = targetPeriodKey || getPeriodKey();
-            const pData = getMemberPeriodData(anggota, periodKey);
-            if (pData.statusBayar === 'lunas') return;
+                const pk = periodKey || resolveMemberPeriodKeyForBeranda(anggota);
+                const today = new Date().toISOString().split('T')[0];
 
-            const prevPeriodSnapshot = { ...pData, buktiFoto: pData.buktiFoto ? { ...pData.buktiFoto } : null };
-            const prevTopBukti = anggota.buktiFoto ? { ...anggota.buktiFoto } : null;
-            const localDraftSnapshot = draftBuktiFoto ? { ...draftBuktiFoto } : null;
-
-            const todayStr = new Date().toISOString().split('T')[0];
-            pData.status = 'pending';
-            pData.statusBayar = 'pending';
-            pData.tanggalDiajukan = todayStr;
-
-            const existingBukti = resolveMemberBukti(anggota, periodKey);
-            const existingUrl = existingBukti?.dataUrl || '';
-            const existingName = existingBukti?.name || '';
-
-            if (localDraftSnapshot && localDraftSnapshot.dataUrl) {
-                const tempBukti = {
-                    name: localDraftSnapshot.name || 'bukti.jpg',
-                    dataUrl: localDraftSnapshot.dataUrl,
-                    url: localDraftSnapshot.dataUrl
+                const pData = getMemberPeriodData(anggota, pk);
+                const prevSnapshot = {
+                    status: pData.status,
+                    statusBayar: pData.statusBayar,
+                    tanggalDiajukan: pData.tanggalDiajukan,
+                    alasanTolak: pData.alasanTolak || '',
+                    buktiFoto: pData.buktiFoto ? { ...pData.buktiFoto } : null
                 };
-                pData.buktiFoto = tempBukti;
-                anggota.buktiFoto = tempBukti;
-            }
 
-            closeBayarModal();
-            saveLocalCacheAndRender({ force: true });
-            updatePendingBadge();
-            showToast(`Konfirmasi ${anggota.nama} terkirim, mengunggah bukti...`, 'info');
+                const buktiToSend = draftBuktiFoto ? {
+                    name: draftBuktiFoto.name,
+                    dataUrl: draftBuktiFoto.dataUrl,
+                    isNew: Boolean(draftBuktiFoto.isNew)
+                } : null;
 
-            const payloadData = {
-                ...anggota,
-                periods: anggota.periods,
-                buktiFotoName: existingName,
-                buktiFotoUrl: existingUrl
-            };
+                pData.status = 'pending';
+                pData.statusBayar = 'pending';
+                pData.tanggalDiajukan = today;
+                pData.alasanTolak = '';
+                if (buktiToSend) {
+                    pData.buktiFoto = {
+                        name: buktiToSend.name,
+                        dataUrl: buktiToSend.dataUrl,
+                        url: buktiToSend.dataUrl
+                    };
+                }
 
-            if (localDraftSnapshot && localDraftSnapshot.isNew) {
-                payloadData.newBuktiBase64 = localDraftSnapshot.dataUrl;
-                payloadData.newBuktiName = localDraftSnapshot.name;
-            }
+                closeBayarModal();
+                saveLocalCacheAndRender({ force: true });
+                showToast('Mengunggah konfirmasi pembayaran & bukti ke Google Drive...', 'info');
 
-            const res = await callAppsScriptPost(
-                {
-                    action: 'saveAnggota',
-                    periodKey: periodKey,
-                    data: payloadData
-                },
-                {
+                const res = await callAppsScriptPost({
+                    action: 'ajukanKonfirmasi',
+                    anggotaId: anggota.id,
+                    periodKey: pk,
+                    tanggalDiajukan: today,
+                    folderId: TARGET_DRIVE_FOLDER_ID,
+                    buktiFoto: buktiToSend
+                }, {
                     rollbackFn: () => {
-                        Object.assign(pData, prevPeriodSnapshot);
-                        anggota.buktiFoto = prevTopBukti;
+                        pData.status = prevSnapshot.status;
+                        pData.statusBayar = prevSnapshot.statusBayar;
+                        pData.tanggalDiajukan = prevSnapshot.tanggalDiajukan;
+                        pData.alasanTolak = prevSnapshot.alasanTolak;
+                        pData.buktiFoto = prevSnapshot.buktiFoto;
                     }
-                }
-            );
+                });
 
-            if (res.status === 'success') {
-                const rawUploadedUrl = res.uploadedFile?.url || localDraftSnapshot?.dataUrl || existingUrl;
-                const directUrl = normalizeDriveImageUrl(rawUploadedUrl);
-                if (directUrl) {
-                    const updatedMember = dataAnggota.find(x => String(x.id) === String(anggotaId));
-                    if (updatedMember) {
-                        const buktiObj = {
-                            name: res.uploadedFile?.name || localDraftSnapshot?.name || existingName || 'bukti.jpg',
-                            dataUrl: directUrl,
-                            url: directUrl
-                        };
-                        const upPeriod = getMemberPeriodData(updatedMember, periodKey);
-                        upPeriod.buktiFoto = buktiObj;
-                        updatedMember.buktiFoto = buktiObj;
-                        updatedMember.buktiFotoName = buktiObj.name;
-                        updatedMember.buktiFotoUrl = directUrl;
-                        saveLocalCacheAndRender({ force: true });
-                    }
+                if (res.status === 'success') {
+                    showToast('Konfirmasi & bukti pembayaran tersimpan di Google Drive!', 'success');
                 }
-                updatePendingBadge();
-                showToast(`Pembayaran ${anggota.nama} tersinkron ke Google Drive!`, 'success');
-            }
+            });
         }
 
-        // ================= ADMIN RENDERING & ACTIONS =================
+        // ================= CHARTS LOGIC =================
+        function initCharts() {
+            const donutCtx = document.getElementById('donutChart').getContext('2d');
+            donutChartInstance = new Chart(donutCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Pemasukan', 'Pengeluaran'],
+                    datasets: [{
+                        data: [0, 0],
+                        backgroundColor: ['#10b981', '#ef4444'],
+                        borderWidth: 3,
+                        borderColor: '#ffffff',
+                        hoverOffset: 3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    cutout: '58%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(ctx) {
+                                    const label = ctx.label || '';
+                                    const val = ctx.parsed || 0;
+                                    const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                                    const pct = total > 0 ? Math.round((val / total) * 100) : 0;
+                                    return ` ${label}: ${formatRupiah(val)} (${pct}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            const lineCtx = document.getElementById('lineChart').getContext('2d');
+            lineChartInstance = new Chart(lineCtx, {
+                type: 'line',
+                data: {
+                    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Ags', 'Sep', 'Okt', 'Nov', 'Des'],
+                    datasets: [
+                        {
+                            label: 'Pemasukan',
+                            data: Array(12).fill(0),
+                            borderColor: '#10b981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.12)',
+                            fill: true,
+                            tension: 0.35,
+                            pointRadius: 3
+                        },
+                        {
+                            label: 'Pengeluaran',
+                            data: Array(12).fill(0),
+                            borderColor: '#f43f5e',
+                            backgroundColor: 'rgba(244, 63, 94, 0.12)',
+                            fill: true,
+                            tension: 0.35,
+                            pointRadius: 3
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 6, font: { size: 11 } } }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#f1f5f9' },
+                            ticks: {
+                                font: { size: 10 },
+                                callback: function(val) {
+                                    if (val >= 1000000) return 'Rp ' + (val / 1000000) + 'jt';
+                                    if (val >= 1000) return 'Rp ' + (val / 1000) + 'rb';
+                                    return val;
+                                }
+                            }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { size: 10 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateCharts() {
+            if (!donutChartInstance || !lineChartInstance) return;
+
+            const currentTx = getFilteredTransactions();
+            const pem = currentTx
+                .filter(t => t.tipe === 'pemasukan')
+                .reduce((acc, c) => acc + (parseFloat(c.nominal) || 0), 0);
+            const peng = currentTx
+                .filter(t => t.tipe === 'pengeluaran')
+                .reduce((acc, c) => acc + (parseFloat(c.nominal) || 0), 0);
+
+            const masukMonthly = Array(12).fill(0);
+            const keluarMonthly = Array(12).fill(0);
+            dataTransaksi.forEach(t => {
+                const d = new Date(t.tanggal);
+                if (!isNaN(d) && d.getFullYear() === selectedYear) {
+                    const m = d.getMonth();
+                    const nom = parseFloat(t.nominal) || 0;
+                    if (t.tipe === 'pemasukan') masukMonthly[m] += nom;
+                    if (t.tipe === 'pengeluaran') keluarMonthly[m] += nom;
+                }
+            });
+
+            const chartSig = `${selectedYear}|${pem}|${peng}|${masukMonthly.join(',')}|${keluarMonthly.join(',')}`;
+            if (chartSig === lastChartSnapshotSig) {
+                return;
+            }
+            lastChartSnapshotSig = chartSig;
+
+            const pemValEl = document.getElementById('distribusiPemasukanVal');
+            const pengValEl = document.getElementById('distribusiPengeluaranVal');
+            const legendListEl = document.getElementById('distribusiLegendList');
+
+            if (pemValEl) pemValEl.innerText = formatRupiah(pem);
+            if (pengValEl) pengValEl.innerText = formatRupiah(peng);
+
+            const total = pem + peng;
+            const pemPct = total > 0 ? Math.round((pem / total) * 100) : 0;
+            const pengPct = total > 0 ? (100 - pemPct) : 0;
+
+            if (total > 0) {
+                donutChartInstance.data.labels = ['Pemasukan', 'Pengeluaran'];
+                donutChartInstance.data.datasets[0].data = [pem, peng];
+                donutChartInstance.data.datasets[0].backgroundColor = ['#10b981', '#ef4444'];
+            } else {
+                donutChartInstance.data.labels = ['Belum ada transaksi'];
+                donutChartInstance.data.datasets[0].data = [1];
+                donutChartInstance.data.datasets[0].backgroundColor = ['#e2e8f0'];
+            }
+            donutChartInstance.update('none');
+
+            if (legendListEl) {
+                legendListEl.innerHTML = `
+                    <div class="flex items-center justify-between gap-2 text-xs">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="w-3.5 h-3.5 rounded-full bg-emerald-500 shrink-0"></span>
+                            <span class="font-medium text-slate-700 truncate">Pemasukan (${pemPct}%)</span>
+                        </div>
+                        <span class="font-bold text-slate-900 tabular-nums shrink-0">${formatRupiah(pem)}</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 text-xs">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="w-3.5 h-3.5 rounded-full bg-red-500 shrink-0"></span>
+                            <span class="font-medium text-slate-700 truncate">Pengeluaran (${pengPct}%)</span>
+                        </div>
+                        <span class="font-bold text-slate-900 tabular-nums shrink-0">${formatRupiah(peng)}</span>
+                    </div>
+                `;
+            }
+
+            document.getElementById('trendYearLabel').innerText = selectedYear;
+            lineChartInstance.data.datasets[0].data = masukMonthly;
+            lineChartInstance.data.datasets[1].data = keluarMonthly;
+            lineChartInstance.update('none');
+        }
+
+        // ================= ADMIN RENDERING & CRUD =================
         function renderAdmin() {
             renderMonthDisplay();
             renderAdminTransaksi();
             renderAdminAnggota();
-            syncAdminRekPreview();
             updatePendingBadge();
+            syncAdminRekPreview();
+            const kasInput = document.getElementById('inputKasAwal');
+            if (kasInput) kasInput.value = kasAwal || 0;
         }
 
         function renderAdminTransaksi() {
             const tbody = document.getElementById('transaksiAdminBody');
             tbody.innerHTML = '';
 
-            const list = sortTransactionsNewestFirst(dataTransaksi);
-
-            if (list.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400">Belum ada transaksi.</td></tr>`;
+            const currentTx = getFilteredTransactions();
+            if (currentTx.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400">Belum ada transaksi tercatat pada periode ini.</td></tr>`;
                 return;
             }
 
-            list.forEach(t => {
+            currentTx.forEach(t => {
                 const tr = document.createElement('tr');
-                tr.className = "hover:bg-slate-50/80 transition";
+                tr.className = "hover:bg-slate-50 transition";
                 const isMasuk = t.tipe === 'pemasukan';
+                const safeId = escapeHtml(String(t.id));
 
                 tr.innerHTML = `
                     <td class="p-3.5 text-slate-500">${formatTanggal(t.tanggal)}</td>
                     <td class="p-3.5">
-                        <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${isMasuk ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isMasuk ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
                             ${isMasuk ? 'Masuk' : 'Keluar'}
                         </span>
                     </td>
                     <td class="p-3.5 font-semibold text-slate-700">${escapeHtml(t.kategori)}</td>
                     <td class="p-3.5 text-slate-600">${escapeHtml(t.keterangan || '-')}</td>
-                    <td class="p-3.5 text-right font-bold ${isMasuk ? 'text-emerald-600' : 'text-rose-600'}">
-                        ${formatRupiah(t.nominal)}
-                    </td>
-                    <td class="p-3.5 text-center">
-                        <div class="flex items-center justify-center space-x-1">
-                            <button onclick="openModalEditTransaksi('${escapeHtml(String(t.id))}')" class="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 hover:bg-amber-100 flex items-center justify-center transition" title="Edit">
-                                <i class="fa-solid fa-pen"></i>
-                            </button>
-                            <button onclick="handleDeleteTransaksi('${escapeHtml(String(t.id))}')" class="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 flex items-center justify-center transition" title="Hapus">
-                                <i class="fa-solid fa-trash"></i>
-                            </button>
-                        </div>
+                    <td class="p-3.5 text-right font-bold ${isMasuk ? 'text-emerald-600' : 'text-rose-600'}">${formatRupiah(t.nominal)}</td>
+                    <td class="p-3.5 text-center space-x-1">
+                        <button onclick="openModalEditTransaksi('${safeId}')" class="p-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-600 transition" title="Edit">
+                            <i class="fa-solid fa-pen"></i>
+                        </button>
+                        <button onclick="deleteTransaksi('${safeId}')" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 transition" title="Hapus">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
                     </td>
                 `;
                 tbody.appendChild(tr);
@@ -4099,323 +4794,332 @@
             const container = document.getElementById('anggotaAdminList');
             container.innerHTML = '';
 
-            const filteredList = getFilteredAdminAnggotaList();
+            const filteredAdminList = getFilteredAdminAnggotaList();
 
-            if (filteredList.length === 0) {
-                const periodeInfo = adminAnggotaFilterActive
-                    ? `pada periode <strong>${formatShortMonthYear(adminAnggotaFilterYear, adminAnggotaFilterMonth)}</strong>`
-                    : '';
-                container.innerHTML = `
-                    <div class="col-span-full bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-2.5">
-                        <div class="w-11 h-11 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
-                            <i class="fa-regular fa-calendar-xmark text-lg"></i>
-                        </div>
-                        <p class="text-xs font-semibold text-slate-700">Tidak ada data anggota & tagihan ${periodeInfo}.</p>
-                        ${adminAnggotaFilterActive ? `
-                            <button type="button" onclick="clearAdminAnggotaFilter()" class="inline-flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs px-3.5 py-2 rounded-xl shadow-sm transition">
-                                <i class="fa-solid fa-layer-group"></i> Tampilkan Semua Periode
-                            </button>
-                        ` : ''}
-                    </div>`;
+            if (filteredAdminList.length === 0) {
+                const emptyText = adminAnggotaFilterActive
+                    ? `Tidak ada anggota untuk filter pada periode ${formatShortMonthYear(adminAnggotaFilterYear, adminAnggotaFilterMonth)}.`
+                    : 'Tidak ada data anggota yang sesuai filter.';
+                container.innerHTML = `<div class="col-span-full text-center py-8 text-xs text-slate-400 bg-white rounded-2xl border border-slate-100">${emptyText}</div>`;
                 return;
             }
 
-            filteredList.forEach(a => {
-                const periodKey = resolveMemberPeriodKeyForAdmin(a);
-                const [pkYearStr, pkMonthStr] = periodKey.split('-');
-                const pkYear = parseInt(pkYearStr, 10) || selectedYear;
-                const pkMonthIdx = (parseInt(pkMonthStr, 10) || 1) - 1;
-                const periodLabelShort = formatShortMonthYear(pkYear, pkMonthIdx);
+            const sortedAnggota = [...filteredAdminList].sort((a, b) => {
+                const pA = getMemberPeriodData(a, resolveMemberPeriodKeyForAdmin(a)).statusBayar;
+                const pB = getMemberPeriodData(b, resolveMemberPeriodKeyForAdmin(b)).statusBayar;
+                if (pA === 'pending' && pB !== 'pending') return -1;
+                if (pA !== 'pending' && pB === 'pending') return 1;
+                return a.nama.localeCompare(b.nama);
+            });
 
-                const pData = getMemberPeriodData(a, periodKey);
-                const card = document.createElement('div');
-                const isPending = pData.statusBayar === 'pending';
-                const isPaid = pData.statusBayar === 'lunas';
-                const buktiPill = renderBuktiLihatPill(a.id, periodKey);
+            sortedAnggota.forEach(a => {
+                const pk = resolveMemberPeriodKeyForAdmin(a);
+                const [pkY, pkM] = pk.split('-');
+                const periodeShortLabel = formatShortMonthYear(parseInt(pkY, 10) || selectedYear, (parseInt(pkM, 10) || 1) - 1);
+
+                const pData = getMemberPeriodData(a, pk);
+                const status = pData.statusBayar;
+                const buktiPill = renderBuktiLihatPill(a.id, pk);
                 const safeId = escapeHtml(String(a.id));
-                const safePeriodKey = escapeHtml(String(periodKey));
-                const adminPhoneLabel = escapeHtml(a.noHp || a.noHpMasked || 'No. HP belum diisi');
+                const safePk = escapeHtml(String(pk));
 
-                card.className = `bg-white p-4 rounded-2xl border shadow-sm flex flex-col justify-between space-y-3 ${
-                    isPending ? 'border-amber-300 ring-1 ring-amber-200/70' : 'border-slate-200'
+                const card = document.createElement('div');
+                card.className = `bg-white p-4 rounded-2xl shadow-sm border space-y-3 flex flex-col justify-between transition ${
+                    status === 'pending' ? 'border-amber-300 ring-2 ring-amber-100' : 'border-slate-100'
                 }`;
 
-                let statusLabelHtml = '';
-                let actionAreaHtml = '';
+                let statusBadge = '';
+                let statusActionArea = '';
 
-                if (isPaid) {
-                    statusLabelHtml = `
-                        <span class="text-xs font-semibold text-emerald-600 flex items-center gap-1 whitespace-nowrap">
-                            <i class="fa-solid fa-circle-check"></i> Sudah Lunas
-                        </span>`;
-                    actionAreaHtml = `
-                        <button onclick="batalkanLunasAnggota('${safeId}', '${safePeriodKey}')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition shadow-sm bg-rose-100 text-rose-700 hover:bg-rose-200 whitespace-nowrap">
-                            Batal Bayar
-                        </button>`;
-                } else if (isPending) {
-                    statusLabelHtml = `
-                        <span class="text-[11px] font-bold text-amber-700 bg-amber-100 px-2.5 py-1 rounded-lg flex items-center gap-1 whitespace-nowrap">
-                            <i class="fa-solid fa-hourglass-half"></i> Menunggu Konfirmasi
-                        </span>`;
-                    actionAreaHtml = `
-                        <div class="flex items-center gap-1.5 shrink-0">
-                            <button onclick="tolakKonfirmasiAnggota('${safeId}', '${safePeriodKey}')" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition whitespace-nowrap">
-                                Tolak
+                if (status === 'pending') {
+                    statusBadge = `<span class="px-2.5 py-0.5 text-[10px] font-extrabold rounded-full bg-amber-100 text-amber-800 animate-pulse">Menunggu Konfirmasi</span>`;
+                    statusActionArea = `
+                        <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-2.5 space-y-2">
+                            <p class="text-[11px] text-amber-800 font-medium">
+                                <i class="fa-solid fa-bell mr-1"></i> Anggota mengajukan konfirmasi (${periodeShortLabel}).
+                            </p>
+                            <div class="flex gap-1.5">
+                                <button onclick="konfirmasiLunasAdmin('${safeId}', '${safePk}')" class="flex-1 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold py-1.5 rounded-lg text-[11px] shadow-sm transition flex items-center justify-center gap-1">
+                                    <i class="fa-solid fa-check"></i> Konfirmasi Lunas
+                                </button>
+                                <button onclick="openTolakModal('${safeId}', '${safePk}')" class="px-3 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold py-1.5 rounded-lg text-[11px] transition flex items-center justify-center gap-1" title="Tolak dengan Alasan">
+                                    <i class="fa-solid fa-xmark"></i> Tolak
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                } else if (status === 'lunas') {
+                    statusBadge = `<span class="px-2.5 py-0.5 text-[10px] font-extrabold rounded-full bg-emerald-100 text-emerald-700">Sudah Lunas</span>`;
+                    statusActionArea = `
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <button onclick="openKuitansiModal('${safeId}', '${safePk}')" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-semibold py-2 rounded-xl text-[11px] transition flex items-center justify-center gap-1">
+                                <i class="fa-solid fa-receipt"></i> Kuitansi Lunas
                             </button>
-                            <button onclick="konfirmasiLunasAnggota('${safeId}', '${safePeriodKey}')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition shadow-sm bg-emerald-600 text-white hover:bg-emerald-700 flex items-center gap-1 whitespace-nowrap">
-                                <i class="fa-solid fa-check"></i> Konfirmasi Lunas
+                            <button onclick="toggleStatusTagihanAdmin('${safeId}', '${safePk}')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2 rounded-xl text-[11px] transition">
+                                Batalkan Lunas
                             </button>
-                        </div>`;
+                        </div>
+                    `;
                 } else {
-                    statusLabelHtml = `
-                        <span class="text-xs font-semibold text-rose-600 flex items-center gap-1 whitespace-nowrap">
-                            <i class="fa-solid fa-clock"></i> Belum Bayar
-                        </span>`;
-                    actionAreaHtml = `
-                        <button onclick="konfirmasiLunasAnggota('${safeId}', '${safePeriodKey}')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition shadow-sm bg-emerald-600 text-white hover:bg-emerald-700 whitespace-nowrap">
-                            Tandai Lunas
-                        </button>`;
+                    statusBadge = `<span class="px-2.5 py-0.5 text-[10px] font-extrabold rounded-full bg-rose-100 text-rose-700">Belum Bayar</span>`;
+                    const waReminderHref = buildWhatsAppReminderUrl(a, pk);
+                    statusActionArea = `
+                        <div class="space-y-1.5">
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <button onclick="toggleStatusTagihanAdmin('${safeId}', '${safePk}')" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-semibold py-2 rounded-xl text-[11px] shadow-sm transition flex items-center justify-center gap-1">
+                                    <i class="fa-solid fa-check"></i> Tandai Lunas
+                                </button>
+                                <a href="${waReminderHref}" target="_blank" rel="noopener noreferrer" class="bg-[#25D366] hover:bg-[#20bd5a] active:scale-95 text-white font-semibold py-2 rounded-xl text-[11px] shadow-sm transition flex items-center justify-center gap-1" title="Kirim Pengingat Tagihan via WhatsApp">
+                                    <i class="fa-brands fa-whatsapp text-sm"></i> Ingatkan WA
+                                </a>
+                            </div>
+                            ${pData.alasanTolak ? `<div class="text-[10px] bg-rose-50 text-rose-700 border border-rose-200/80 px-2.5 py-1.5 rounded-lg">Catatan Tolak: ${escapeHtml(pData.alasanTolak)}</div>` : ''}
+                        </div>
+                    `;
                 }
 
                 card.innerHTML = `
-                    <div class="flex items-start justify-between gap-2">
-                        <div class="min-w-0">
-                            <h4 class="font-bold text-slate-900 text-sm truncate">${escapeHtml(a.nama)}</h4>
-                            <p class="text-xs text-slate-500 font-mono">${adminPhoneLabel}</p>
+                    <div class="space-y-2">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <h4 class="font-bold text-slate-900 text-sm">${escapeHtml(a.nama)}</h4>
+                                <p class="text-[11px] text-slate-500 font-mono">${escapeHtml(a.noHp || a.noHpMasked || '-')}</p>
+                            </div>
+                            <div class="flex items-center space-x-1">
+                                <button onclick="openRiwayatAnggotaModal('${safeId}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs transition" title="Riwayat Iuran Bulanan">
+                                    <i class="fa-solid fa-clock-rotate-left"></i>
+                                </button>
+                                <button onclick="openModalEditAnggota('${safeId}')" class="p-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-600 text-xs transition" title="Edit Anggota">
+                                    <i class="fa-solid fa-pen"></i>
+                                </button>
+                                <button onclick="deleteAnggota('${safeId}')" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs transition" title="Hapus Anggota">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </div>
                         </div>
-                        <div class="flex items-center gap-1.5 shrink-0">
+
+                        <div class="flex items-center justify-between gap-2 text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                            <span class="text-slate-500">Iuran (${periodeShortLabel}):</span>
+                            <span class="font-bold text-slate-800">${formatRupiah(a.iuran)}</span>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-2">
+                            ${statusBadge}
                             ${buktiPill}
-                            <button type="button" onclick="openModalEditAnggota('${safeId}')" class="text-slate-400 hover:text-amber-600 p-1" title="Edit Anggota">
-                                <i class="fa-solid fa-pen-to-square"></i>
-                            </button>
-                            <button type="button" onclick="handleDeleteAnggota('${safeId}')" class="text-slate-400 hover:text-rose-600 p-1" title="Hapus Anggota">
-                                <i class="fa-solid fa-trash-can"></i>
-                            </button>
                         </div>
+
+                        ${pData.tanggalBayar && status === 'lunas' ? `<p class="text-[11px] text-slate-400">Tgl bayar: ${formatTanggal(pData.tanggalBayar)}</p>` : ''}
+                        ${pData.tanggalDiajukan && status === 'pending' ? `<p class="text-[11px] text-amber-700">Diajukan tgl: ${formatTanggal(pData.tanggalDiajukan)}</p>` : ''}
                     </div>
 
-                    <div class="bg-slate-50 p-2.5 rounded-xl flex items-center justify-between text-xs">
-                        <div>
-                            <span class="text-slate-500 block">Iuran (${periodLabelShort}):</span>
-                            <span class="text-[10px] text-slate-400">Terdaftar: ${formatTanggal(a.tanggalDaftar)}</span>
-                        </div>
-                        <span class="font-bold text-slate-800">${formatRupiah(a.iuran)}</span>
-                    </div>
-
-                    <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                        ${statusLabelHtml}
-                        ${actionAreaHtml}
+                    <div class="pt-2 border-t border-slate-100">
+                        ${statusActionArea}
                     </div>
                 `;
                 container.appendChild(card);
             });
         }
 
-        // ================= ADMIN ACTION HANDLERS (OPTIMISTIC UI + ROLLBACK) =================
-        async function handleSaveKasAwal(e) {
-            e.preventDefault();
-            const rawVal = String(document.getElementById('inputKasAwal').value || '').replace(/[^\d-]/g, '');
-            const val = Number(rawVal);
+        // ================= MODAL PENOLAKAN KONFIRMASI DENGAN CATATAN ALASAN =================
+        function openTolakModal(anggotaId, periodKey = null) {
+            const anggota = dataAnggota.find(a => String(a.id) === String(anggotaId));
+            if (!anggota) return;
+            const pk = periodKey || resolveMemberPeriodKeyForAdmin(anggota);
 
-            if (rawVal === '' || isNaN(val) || val < 0) {
-                showToast('Nominal saldo kas tidak valid!', 'error');
+            document.getElementById('tolakAnggotaId').value = anggota.id;
+            document.getElementById('tolakPeriodKey').value = pk;
+            document.getElementById('tolakNamaAnggota').innerText = anggota.nama;
+            document.getElementById('tolakPeriodeBadge').innerText = formatPeriodKeyToShort(pk);
+            document.getElementById('inputAlasanTolak').value = '';
+            document.getElementById('tolakModal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('inputAlasanTolak').focus(), 100);
+        }
+
+        function closeTolakModal() {
+            document.getElementById('tolakModal')?.classList.add('hidden');
+        }
+
+        function setQuickAlasanTolak(teks) {
+            const input = document.getElementById('inputAlasanTolak');
+            if (input) input.value = teks;
+        }
+
+        async function submitTolakKonfirmasi(e) {
+            e.preventDefault();
+            const anggotaId = document.getElementById('tolakAnggotaId').value;
+            const pk = document.getElementById('tolakPeriodKey').value;
+            const alasan = document.getElementById('inputAlasanTolak').value.trim();
+
+            if (!alasan) {
+                showToast('Harap isi alasan penolakan terlebih dahulu.', 'error');
                 return;
             }
 
-            const prevKasAwal = kasAwal;
-            kasAwal = val;
-            saveLocalCacheAndRender({ force: true });
-            showToast('Saldo kas diperbarui (menyinkronkan ke Sheet)...', 'info');
+            await withActionLock(`tolak_konfirmasi_${anggotaId}_${pk}`, 'btnSubmitTolak', async () => {
+                const anggota = dataAnggota.find(a => String(a.id) === String(anggotaId));
+                if (!anggota) return;
 
-            const res = await callAppsScriptPost(
-                {
-                    action: 'saveSaldoKas',
-                    nominal: val,
-                    saldoKas: val,
-                    nilai: val
-                },
-                {
+                const pData = getMemberPeriodData(anggota, pk);
+                const prevSnapshot = {
+                    status: pData.status,
+                    statusBayar: pData.statusBayar,
+                    tanggalDiajukan: pData.tanggalDiajukan,
+                    alasanTolak: pData.alasanTolak || ''
+                };
+
+                pData.status = 'belum';
+                pData.statusBayar = 'belum';
+                pData.tanggalDiajukan = null;
+                pData.alasanTolak = alasan;
+
+                closeTolakModal();
+                saveLocalCacheAndRender({ force: true });
+
+                const res = await callAppsScriptPost({
+                    action: 'tolakKonfirmasi',
+                    anggotaId: anggota.id,
+                    periodKey: pk,
+                    alasanTolak: alasan
+                }, {
                     rollbackFn: () => {
-                        kasAwal = prevKasAwal;
-                        const inp = document.getElementById('inputKasAwal');
-                        if (inp) inp.value = prevKasAwal;
+                        pData.status = prevSnapshot.status;
+                        pData.statusBayar = prevSnapshot.statusBayar;
+                        pData.tanggalDiajukan = prevSnapshot.tanggalDiajukan;
+                        pData.alasanTolak = prevSnapshot.alasanTolak;
                     }
-                }
-            );
+                });
 
-            if (res && res.status === 'success') {
-                showToast('Saldo kas tersimpan di sheet Pengaturan Kas!', 'success');
-            }
+                if (res && res.status === 'success') {
+                    showToast(`Pengajuan ${anggota.nama} ditolak dengan catatan alasan.`, 'info');
+                }
+            });
         }
 
-        async function handleSaveInfoRekening(e) {
-            e.preventDefault();
-            const rekData = {
-                bank: document.getElementById('inputNamaBank').value.trim(),
-                noRek: document.getElementById('inputNoRek').value.trim(),
-                atasNama: document.getElementById('inputAtasNama').value.trim(),
-                waBendahara: document.getElementById('inputWaBendahara').value.trim()
-            };
+        async function konfirmasiLunasAdmin(anggotaId, periodKey = null) {
+            await withActionLock(`konfirmasi_lunas_${anggotaId}_${periodKey}`, null, async () => {
+                const anggota = dataAnggota.find(a => String(a.id) === String(anggotaId));
+                if (!anggota) return;
 
-            const prevRek = { ...infoRekening };
-            infoRekening = { ...rekData };
-            saveLocalCacheAndRender({ force: true });
-            syncAdminRekPreview();
-            showToast('Info rekening diperbarui (menyinkronkan ke Sheet)...', 'info');
+                const pk = periodKey || resolveMemberPeriodKeyForAdmin(anggota);
+                const [pkY, pkM] = pk.split('-');
+                const periodeShortLabel = formatShortMonthYear(parseInt(pkY, 10) || selectedYear, (parseInt(pkM, 10) || 1) - 1);
 
-            const res = await callAppsScriptPost(
-                { action: 'saveMetodePembayaran', data: rekData },
-                {
+                const today = new Date().toISOString().split('T')[0];
+                const txId = `tx_iuran_${anggota.id}_${pk}`;
+
+                const pData = getMemberPeriodData(anggota, pk);
+                const prevPeriodSnapshot = {
+                    status: pData.status,
+                    statusBayar: pData.statusBayar,
+                    tanggalBayar: pData.tanggalBayar,
+                    alasanTolak: pData.alasanTolak || ''
+                };
+                const prevTxList = JSON.parse(JSON.stringify(dataTransaksi));
+
+                pData.status = 'lunas';
+                pData.statusBayar = 'lunas';
+                pData.tanggalBayar = today;
+                pData.alasanTolak = '';
+
+                if (!dataTransaksi.some(t => String(t.id) === txId)) {
+                    dataTransaksi.push({
+                        id: txId,
+                        tanggal: today,
+                        tipe: 'pemasukan',
+                        kategori: 'Iuran Bulanan',
+                        nominal: anggota.iuran,
+                        keterangan: `Iuran kas ${anggota.nama} (${periodeShortLabel})`
+                    });
+                }
+
+                saveLocalCacheAndRender({ force: true });
+
+                const res = await callAppsScriptPost({
+                    action: 'konfirmasiLunas',
+                    anggotaId: anggota.id,
+                    periodKey: pk,
+                    tanggalBayar: today,
+                    txId: txId,
+                    keteranganTx: `Iuran kas ${anggota.nama} (${periodeShortLabel})`
+                }, {
                     rollbackFn: () => {
-                        infoRekening = prevRek;
-                        syncAdminRekPreview();
+                        pData.status = prevPeriodSnapshot.status;
+                        pData.statusBayar = prevPeriodSnapshot.statusBayar;
+                        pData.tanggalBayar = prevPeriodSnapshot.tanggalBayar;
+                        pData.alasanTolak = prevPeriodSnapshot.alasanTolak;
+                        dataTransaksi = prevTxList;
                     }
+                });
+
+                if (res && res.status === 'success') {
+                    showToast(`Pembayaran ${anggota.nama} (${periodeShortLabel}) dikonfirmasi Lunas!`, 'success');
                 }
-            );
-
-            if (res.status === 'success') {
-                syncAdminRekPreview();
-                showToast('Info rekening tersimpan di Spreadsheet!', 'success');
-            }
+            });
         }
 
-        async function konfirmasiLunasAnggota(anggotaId, targetPeriodKey = null) {
-            const anggota = dataAnggota.find(a => String(a.id) === String(anggotaId));
-            if (!anggota) return;
+        async function toggleStatusTagihanAdmin(anggotaId, periodKey = null) {
+            await withActionLock(`toggle_status_${anggotaId}_${periodKey}`, null, async () => {
+                const anggota = dataAnggota.find(a => String(a.id) === String(anggotaId));
+                if (!anggota) return;
 
-            const periodKey = targetPeriodKey || resolveMemberPeriodKeyForAdmin(anggota);
-            const [pkYearStr, pkMonthStr] = periodKey.split('-');
-            const pkYear = parseInt(pkYearStr, 10) || selectedYear;
-            const pkMonthIdx = (parseInt(pkMonthStr, 10) || 1) - 1;
-            const shortPeriodStr = formatShortMonthYear(pkYear, pkMonthIdx);
+                const pk = periodKey || resolveMemberPeriodKeyForAdmin(anggota);
+                const [pkY, pkM] = pk.split('-');
+                const periodeShortLabel = formatShortMonthYear(parseInt(pkY, 10) || selectedYear, (parseInt(pkM, 10) || 1) - 1);
 
-            const pData = getMemberPeriodData(anggota, periodKey);
-            const prevPeriodSnapshot = { ...pData, buktiFoto: pData.buktiFoto ? { ...pData.buktiFoto } : null };
-            const prevTxSnapshot = [...dataTransaksi];
+                const pData = getMemberPeriodData(anggota, pk);
+                const prevPeriodSnapshot = {
+                    status: pData.status,
+                    statusBayar: pData.statusBayar,
+                    tanggalBayar: pData.tanggalBayar,
+                    tanggalDiajukan: pData.tanggalDiajukan,
+                    alasanTolak: pData.alasanTolak || ''
+                };
+                const prevTxList = JSON.parse(JSON.stringify(dataTransaksi));
 
-            const todayStr = new Date().toISOString().split('T')[0];
-            const txDateStr = `${periodKey}-01`;
+                const today = new Date().toISOString().split('T')[0];
+                const txId = `tx_iuran_${anggota.id}_${pk}`;
 
-            pData.status = 'lunas';
-            pData.statusBayar = 'lunas';
-            pData.tanggalBayar = todayStr;
-            pData.tanggalDiajukan = null;
+                if (pData.statusBayar === 'lunas') {
+                    pData.status = 'belum';
+                    pData.statusBayar = 'belum';
+                    pData.tanggalBayar = null;
+                    pData.tanggalDiajukan = null;
+                    dataTransaksi = dataTransaksi.filter(t => String(t.id) !== txId);
+                    saveLocalCacheAndRender({ force: true });
 
-            const txId = `tx_iuran_${anggota.id}_${periodKey}`;
-            const sudahAdaTx = dataTransaksi.some(t => t.id === txId);
-            const newTxObj = {
-                id: txId,
-                tanggal: txDateStr,
-                tipe: 'pemasukan',
-                kategori: 'Iuran Kas',
-                nominal: anggota.iuran,
-                keterangan: `Iuran ${anggota.nama} (${shortPeriodStr})`
-            };
-
-            if (!sudahAdaTx) {
-                dataTransaksi.push(newTxObj);
-            }
-
-            saveLocalCacheAndRender({ force: true });
-            updatePendingBadge();
-            showToast(`Tagihan ${anggota.nama} (${shortPeriodStr}) dilunasi!`, 'success');
-
-            const rollback = () => {
-                Object.assign(pData, prevPeriodSnapshot);
-                dataTransaksi = prevTxSnapshot;
-            };
-
-            const res1 = await callAppsScriptPost(
-                { action: 'saveAnggota', periodKey: periodKey, data: anggota },
-                { rollbackFn: rollback }
-            );
-            if (res1.status !== 'success') return;
-
-            if (!sudahAdaTx) {
-                await callAppsScriptPost(
-                    { action: 'saveTransaksi', data: newTxObj },
-                    { rollbackFn: rollback }
-                );
-            }
-        }
-
-        async function tolakKonfirmasiAnggota(anggotaId, targetPeriodKey = null) {
-            const anggota = dataAnggota.find(a => String(a.id) === String(anggotaId));
-            if (!anggota) return;
-
-            const periodKey = targetPeriodKey || resolveMemberPeriodKeyForAdmin(anggota);
-            const pData = getMemberPeriodData(anggota, periodKey);
-            const prevPeriodSnapshot = { ...pData, buktiFoto: pData.buktiFoto ? { ...pData.buktiFoto } : null };
-
-            pData.status = 'belum';
-            pData.statusBayar = 'belum';
-            pData.tanggalDiajukan = null;
-            pData.tanggalBayar = null;
-
-            saveLocalCacheAndRender({ force: true });
-            updatePendingBadge();
-            showToast(`Pengajuan ${anggota.nama} dikembalikan ke Belum Bayar`, 'info');
-
-            await callAppsScriptPost(
-                { action: 'saveAnggota', periodKey: periodKey, data: anggota },
-                {
-                    rollbackFn: () => {
-                        Object.assign(pData, prevPeriodSnapshot);
+                    const res = await callAppsScriptPost({
+                        action: 'batalkanLunas',
+                        anggotaId: anggota.id,
+                        periodKey: pk,
+                        txId: txId
+                    }, {
+                        rollbackFn: () => {
+                            pData.status = prevPeriodSnapshot.status;
+                            pData.statusBayar = prevPeriodSnapshot.statusBayar;
+                            pData.tanggalBayar = prevPeriodSnapshot.tanggalBayar;
+                            pData.tanggalDiajukan = prevPeriodSnapshot.tanggalDiajukan;
+                            pData.alasanTolak = prevPeriodSnapshot.alasanTolak;
+                            dataTransaksi = prevTxList;
+                        }
+                    });
+                    if (res && res.status === 'success') {
+                        showToast(`Status tagihan ${anggota.nama} (${periodeShortLabel}) diubah ke Belum Bayar`, 'info');
                     }
+                } else {
+                    await konfirmasiLunasAdmin(anggotaId, pk);
                 }
-            );
+            });
         }
 
-        async function batalkanLunasAnggota(anggotaId, targetPeriodKey = null) {
-            const anggota = dataAnggota.find(a => String(a.id) === String(anggotaId));
-            if (!anggota) return;
-
-            const periodKey = targetPeriodKey || resolveMemberPeriodKeyForAdmin(anggota);
-            const pData = getMemberPeriodData(anggota, periodKey);
-            const prevPeriodSnapshot = { ...pData, buktiFoto: pData.buktiFoto ? { ...pData.buktiFoto } : null };
-            const prevTxSnapshot = [...dataTransaksi];
-
-            pData.status = 'belum';
-            pData.statusBayar = 'belum';
-            pData.tanggalBayar = null;
-            pData.tanggalDiajukan = null;
-
-            const txId = `tx_iuran_${anggota.id}_${periodKey}`;
-            dataTransaksi = dataTransaksi.filter(t => t.id !== txId);
-
-            saveLocalCacheAndRender({ force: true });
-            updatePendingBadge();
-            showToast(`Status lunas ${anggota.nama} dibatalkan`, 'info');
-
-            const rollback = () => {
-                Object.assign(pData, prevPeriodSnapshot);
-                dataTransaksi = prevTxSnapshot;
-            };
-
-            const res1 = await callAppsScriptPost(
-                { action: 'saveAnggota', periodKey: periodKey, data: anggota },
-                { rollbackFn: rollback }
-            );
-            if (res1.status !== 'success') return;
-
-            await callAppsScriptPost(
-                { action: 'deleteTransaksi', id: txId },
-                { rollbackFn: rollback }
-            );
-        }
-
-        // ================= MODALS TRANSAKSI =================
+        // ================= TRANSAKSI MODAL CRUD =================
         function openModalTambahTransaksi() {
             document.getElementById('modalTxTitle').innerText = "Tambah Transaksi Baru";
             document.getElementById('txEditId').value = '';
             document.getElementById('txTipe').value = 'pemasukan';
+            document.getElementById('txTanggal').value = new Date().toISOString().split('T')[0];
             document.getElementById('txKategori').value = '';
             document.getElementById('txNominal').value = '';
             document.getElementById('txKeterangan').value = '';
-
-            const defaultDate = new Date(selectedYear, selectedMonth, new Date().getDate()).toISOString().split('T')[0];
-            document.getElementById('txTanggal').value = defaultDate;
-
             document.getElementById('transaksiModal').classList.remove('hidden');
         }
 
@@ -4430,7 +5134,6 @@
             document.getElementById('txKategori').value = tx.kategori;
             document.getElementById('txNominal').value = tx.nominal;
             document.getElementById('txKeterangan').value = tx.keterangan || '';
-
             document.getElementById('transaksiModal').classList.remove('hidden');
         }
 
@@ -4440,63 +5143,74 @@
 
         async function handleSaveTransaksi(e) {
             e.preventDefault();
-            const editId = document.getElementById('txEditId').value;
-            const tipe = document.getElementById('txTipe').value;
-            const tanggal = document.getElementById('txTanggal').value;
-            const kategori = document.getElementById('txKategori').value.trim();
-            const nominal = parseFloat(document.getElementById('txNominal').value);
-            const keterangan = document.getElementById('txKeterangan').value.trim();
+            await withActionLock('save_transaksi', 'btnSaveTx', async () => {
+                const editId = document.getElementById('txEditId').value;
+                const tipe = document.getElementById('txTipe').value;
+                const tanggal = document.getElementById('txTanggal').value;
+                const kategori = document.getElementById('txKategori').value.trim();
+                const nominal = parseFloat(document.getElementById('txNominal').value);
+                const keterangan = document.getElementById('txKeterangan').value.trim();
 
-            const txPayload = {
-                id: editId || `tx_${Date.now()}`,
-                tanggal,
-                tipe,
-                kategori,
-                nominal,
-                keterangan
-            };
+                const txObj = {
+                    id: editId || 'tx_' + Date.now(),
+                    tanggal,
+                    tipe,
+                    kategori,
+                    nominal,
+                    keterangan
+                };
 
-            const prevTxSnapshot = [...dataTransaksi];
-            const existingIdx = dataTransaksi.findIndex(t => String(t.id) === String(txPayload.id));
-            if (existingIdx !== -1) {
-                dataTransaksi[existingIdx] = txPayload;
-            } else {
-                dataTransaksi.push(txPayload);
-            }
+                const btn = document.getElementById('btnSaveTx');
+                btn.innerText = 'Menyimpan...';
 
-            closeModalTransaksi();
-            saveLocalCacheAndRender({ force: true });
-            showToast(editId ? 'Transaksi diperbarui!' : 'Transaksi ditambahkan!', 'success');
-
-            await callAppsScriptPost(
-                { action: 'saveTransaksi', data: txPayload },
-                {
-                    rollbackFn: () => {
-                        dataTransaksi = prevTxSnapshot;
-                    }
+                const prevTxList = JSON.parse(JSON.stringify(dataTransaksi));
+                if (editId) {
+                    const idx = dataTransaksi.findIndex(t => String(t.id) === String(editId));
+                    if (idx !== -1) dataTransaksi[idx] = txObj;
+                } else {
+                    dataTransaksi.push(txObj);
                 }
-            );
+
+                closeModalTransaksi();
+                saveLocalCacheAndRender({ force: true });
+
+                const res = await callAppsScriptPost({
+                    action: 'saveTransaksi',
+                    transaksi: txObj
+                }, {
+                    rollbackFn: () => {
+                        dataTransaksi = prevTxList;
+                    }
+                });
+
+                if (res && res.status === 'success') {
+                    showToast(editId ? 'Transaksi diperbarui di Spreadsheet!' : 'Transaksi baru tersimpan di Spreadsheet!', 'success');
+                }
+            });
         }
 
-        async function handleDeleteTransaksi(id) {
-            if (!confirm('Hapus transaksi ini?')) return;
+        async function deleteTransaksi(id) {
+            if (!confirm('Hapus transaksi ini dari Spreadsheet?')) return;
+            await withActionLock(`delete_tx_${id}`, null, async () => {
+                const prevTxList = JSON.parse(JSON.stringify(dataTransaksi));
+                dataTransaksi = dataTransaksi.filter(t => String(t.id) !== String(id));
+                saveLocalCacheAndRender({ force: true });
 
-            const prevTxSnapshot = [...dataTransaksi];
-            dataTransaksi = dataTransaksi.filter(t => String(t.id) !== String(id));
-            saveLocalCacheAndRender({ force: true });
-            showToast('Transaksi dihapus', 'info');
-
-            await callAppsScriptPost(
-                { action: 'deleteTransaksi', id: id },
-                {
+                const res = await callAppsScriptPost({
+                    action: 'deleteTransaksi',
+                    id: id
+                }, {
                     rollbackFn: () => {
-                        dataTransaksi = prevTxSnapshot;
+                        dataTransaksi = prevTxList;
                     }
+                });
+                if (res && res.status === 'success') {
+                    showToast('Transaksi berhasil dihapus', 'info');
                 }
-            );
+            });
         }
 
-        // ================= MODALS ANGGOTA =================
+        // ================= ANGGOTA MODAL CRUD =================
         function openModalTambahAnggota() {
             document.getElementById('modalAnggotaTitle').innerText = "Tambah Anggota Baru";
             document.getElementById('anggotaEditId').value = '';
@@ -4504,12 +5218,11 @@
             document.getElementById('anggotaHp').value = '';
             document.getElementById('anggotaIuran').value = '25000';
             document.getElementById('anggotaTanggal').value = new Date().toISOString().split('T')[0];
-
             document.getElementById('anggotaModal').classList.remove('hidden');
         }
 
         function openModalEditAnggota(id) {
-            const a = dataAnggota.find(x => String(x.id) === String(id));
+            const a = dataAnggota.find(m => String(m.id) === String(id));
             if (!a) return;
 
             document.getElementById('modalAnggotaTitle').innerText = "Edit Data Anggota";
@@ -4518,7 +5231,6 @@
             document.getElementById('anggotaHp').value = a.noHp || '';
             document.getElementById('anggotaIuran').value = a.iuran;
             document.getElementById('anggotaTanggal').value = a.tanggalDaftar || new Date().toISOString().split('T')[0];
-
             document.getElementById('anggotaModal').classList.remove('hidden');
         }
 
@@ -4528,319 +5240,190 @@
 
         async function handleSaveAnggota(e) {
             e.preventDefault();
-            const editId = document.getElementById('anggotaEditId').value;
-            const nama = document.getElementById('anggotaNama').value.trim();
-            const noHp = document.getElementById('anggotaHp').value.trim();
-            const iuran = parseFloat(document.getElementById('anggotaIuran').value);
-            const tanggalDaftar = document.getElementById('anggotaTanggal').value || new Date().toISOString().split('T')[0];
+            await withActionLock('save_anggota', 'btnSaveAnggota', async () => {
+                const editId = document.getElementById('anggotaEditId').value;
+                const nama = document.getElementById('anggotaNama').value.trim();
+                const noHp = document.getElementById('anggotaHp').value.trim();
+                const iuran = parseFloat(document.getElementById('anggotaIuran').value);
+                const tanggalDaftar = document.getElementById('anggotaTanggal').value;
 
-            let angPayload;
-            if (editId) {
-                const existing = dataAnggota.find(x => String(x.id) === String(editId)) || {};
-                angPayload = {
-                    ...existing,
-                    id: editId,
-                    nama,
-                    noHp,
-                    iuran,
-                    tanggalDaftar
-                };
-            } else {
-                const regDate = new Date(tanggalDaftar);
-                const regPk = !isNaN(regDate)
-                    ? getPeriodKey(regDate.getFullYear(), regDate.getMonth())
-                    : getCurrentMonthPeriodKey();
+                let existingPeriods = {};
+                let existingBukti = null;
+                let existingPeriodKey = '';
+                if (editId) {
+                    const existing = dataAnggota.find(a => String(a.id) === String(editId));
+                    if (existing) {
+                        ensureMemberPeriods(existing);
+                        existingPeriods = existing.periods || {};
+                        existingBukti = existing.buktiFoto || null;
+                        existingPeriodKey = existing.periodKey || '';
+                    }
+                }
 
-                angPayload = {
-                    id: `ang_${Date.now()}`,
+                const anggotaObj = {
+                    id: editId || 'm_' + Date.now(),
                     nama,
                     noHp,
                     iuran,
                     tanggalDaftar,
-                    periods: {
-                        [regPk]: {
-                            status: 'belum',
-                            statusBayar: 'belum',
-                            tanggalBayar: null,
-                            tanggalDiajukan: null,
-                            buktiFoto: null
-                        }
-                    }
+                    periodKey: existingPeriodKey || getCurrentMonthPeriodKey(),
+                    periods: existingPeriods,
+                    buktiFoto: existingBukti
                 };
-            }
 
-            const prevAnggotaSnapshot = JSON.parse(JSON.stringify(dataAnggota));
-            const existingIdx = dataAnggota.findIndex(x => String(x.id) === String(angPayload.id));
-            if (existingIdx !== -1) {
-                dataAnggota[existingIdx] = ensureMemberPeriods(angPayload);
-            } else {
-                dataAnggota.push(ensureMemberPeriods(angPayload));
-            }
+                const btn = document.getElementById('btnSaveAnggota');
+                btn.innerText = 'Menyimpan...';
 
-            closeModalAnggota();
-            saveLocalCacheAndRender({ force: true });
-            showToast(editId ? 'Data anggota diperbarui!' : 'Anggota baru berhasil ditambahkan!', 'success');
-
-            await callAppsScriptPost(
-                { action: 'saveAnggota', periodKey: getAdminAnggotaPeriodKey(), data: angPayload },
-                {
-                    rollbackFn: () => {
-                        dataAnggota = prevAnggotaSnapshot;
-                    }
+                const prevAnggotaList = JSON.parse(JSON.stringify(dataAnggota));
+                if (editId) {
+                    const idx = dataAnggota.findIndex(a => String(a.id) === String(editId));
+                    if (idx !== -1) dataAnggota[idx] = anggotaObj;
+                } else {
+                    dataAnggota.push(anggotaObj);
                 }
-            );
-        }
 
-        async function handleDeleteAnggota(id) {
-            if (!confirm('Hapus anggota ini?')) return;
+                closeModalAnggota();
+                saveLocalCacheAndRender({ force: true });
 
-            const prevAnggotaSnapshot = JSON.parse(JSON.stringify(dataAnggota));
-            dataAnggota = dataAnggota.filter(a => String(a.id) !== String(id));
-            saveLocalCacheAndRender({ force: true });
-            updatePendingBadge();
-            showToast('Anggota dihapus', 'info');
-
-            await callAppsScriptPost(
-                { action: 'deleteAnggota', id: id },
-                {
+                const res = await callAppsScriptPost({
+                    action: 'saveAnggota',
+                    anggota: anggotaObj
+                }, {
                     rollbackFn: () => {
-                        dataAnggota = prevAnggotaSnapshot;
+                        dataAnggota = prevAnggotaList;
                     }
-                }
-            );
-        }
+                });
 
-        // ================= CHARTS (CHART.JS) =================
-        function initCharts() {
-            const ctxDonut = document.getElementById('donutChart').getContext('2d');
-            donutChartInstance = new Chart(ctxDonut, {
-                type: 'doughnut',
-                data: {
-                    labels: ['Belum ada data'],
-                    datasets: [{
-                        data: [1],
-                        backgroundColor: ['#e2e8f0'],
-                        borderWidth: 0,
-                        hoverOffset: 4
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    animation: false,
-                    cutout: '76%',
-                    plugins: {
-                        legend: { display: false },
-                        tooltip: {
-                            enabled: true,
-                            callbacks: {
-                                label: function(context) {
-                                    if (context.label === 'Belum ada data') return ' Belum ada data';
-                                    return ' ' + context.label + ': ' + formatRupiah(context.raw);
-                                }
-                            }
-                        }
-                    }
+                if (res && res.status === 'success') {
+                    showToast(editId ? 'Data anggota diperbarui di Spreadsheet!' : 'Anggota baru tersimpan di Spreadsheet!', 'success');
                 }
             });
+        }
 
-            const ctxLine = document.getElementById('lineChart').getContext('2d');
-            lineChartInstance = new Chart(ctxLine, {
-                type: 'line',
-                data: {
-                    labels: monthNames.map(m => m.slice(0, 3)),
-                    datasets: [
-                        {
-                            label: 'Pemasukan',
-                            data: Array(12).fill(0),
-                            borderColor: '#10b981',
-                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
-                            borderWidth: 2.5,
-                            tension: 0.35,
-                            fill: true,
-                            pointRadius: 3
-                        },
-                        {
-                            label: 'Pengeluaran',
-                            data: Array(12).fill(0),
-                            borderColor: '#f43f5e',
-                            backgroundColor: 'rgba(244, 63, 94, 0.1)',
-                            borderWidth: 2.5,
-                            tension: 0.35,
-                            fill: true,
-                            pointRadius: 3
-                        }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    animation: false,
-                    plugins: {
-                        legend: { position: 'top', labels: { boxWidth: 10, font: { size: 11 } } }
+        async function deleteAnggota(id) {
+            if (!confirm('Hapus anggota ini beserta seluruh data tagihannya?')) return;
+            await withActionLock(`delete_anggota_${id}`, null, async () => {
+                const prevAnggotaList = JSON.parse(JSON.stringify(dataAnggota));
+                dataAnggota = dataAnggota.filter(a => String(a.id) !== String(id));
+                delete buktiFotoMemory[id];
+                saveLocalCacheAndRender({ force: true });
+
+                const res = await callAppsScriptPost({
+                    action: 'deleteAnggota',
+                    id: id
+                }, {
+                    rollbackFn: () => {
+                        dataAnggota = prevAnggotaList;
+                    }
+                });
+                if (res && res.status === 'success') {
+                    showToast('Anggota berhasil dihapus', 'info');
+                }
+            });
+        }
+
+        // ================= SALDO KAS AWAL & INFO REKENING BENDAHARA =================
+        async function handleSaveKasAwal(e) {
+            e.preventDefault();
+            await withActionLock('save_kas_awal', 'btnSimpanKasAwal', async () => {
+                const val = parseFloat(document.getElementById('inputKasAwal').value) || 0;
+                const prevKasAwal = kasAwal;
+                kasAwal = val;
+                saveLocalCacheAndRender({ force: true });
+
+                const res = await callAppsScriptPost({
+                    action: 'saveSaldoKas',
+                    kasAwal: val
+                }, {
+                    rollbackFn: () => {
+                        kasAwal = prevKasAwal;
+                    }
+                });
+
+                if (res && res.status === 'success') {
+                    showToast('Saldo kas awal berhasil disinkronkan ke Spreadsheet!', 'success');
+                }
+            });
+        }
+
+        async function handleSaveInfoRekening(e) {
+            e.preventDefault();
+            await withActionLock('save_info_rekening', 'btnSimpanRekening', async () => {
+                const newRek = {
+                    bank: document.getElementById('inputNamaBank').value.trim(),
+                    noRek: document.getElementById('inputNoRek').value.trim(),
+                    atasNama: document.getElementById('inputAtasNama').value.trim(),
+                    waBendahara: document.getElementById('inputWaBendahara').value.trim()
+                };
+
+                const btn = document.getElementById('btnSimpanRekening');
+                btn.innerText = 'Menyimpan...';
+
+                const prevRek = { ...infoRekening };
+                infoRekening = { ...newRek };
+                saveLocalCacheAndRender({ force: true });
+
+                const res = await callAppsScriptPost(
+                    {
+                        action: 'saveMetodePembayaran',
+                        infoRekening: newRek
                     },
-                    scales: {
-                        y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { font: { size: 10 } } },
-                        x: { grid: { display: false }, ticks: { font: { size: 10 } } }
+                    {
+                        rollbackFn: () => {
+                            infoRekening = prevRek;
+                        }
                     }
+                );
+
+                if (res.status === 'success') {
+                    syncAdminRekPreview();
+                    showToast('Info rekening bendahara tersimpan di sheet Metode Pembayaran!', 'success');
                 }
             });
         }
 
-        function updateCharts() {
-            const currentTx = getFilteredTransactions();
-
-            const totalMasuk = currentTx
-                .filter(t => t.tipe === 'pemasukan')
-                .reduce((acc, c) => acc + parseFloat(c.nominal || 0), 0);
-            const totalKeluar = currentTx
-                .filter(t => t.tipe === 'pengeluaran')
-                .reduce((acc, c) => acc + parseFloat(c.nominal || 0), 0);
-
-            const chartSig = JSON.stringify({
-                selectedYear,
-                selectedMonth,
-                filterStartDate,
-                filterEndDate,
-                totalMasuk,
-                totalKeluar,
-                currentTx: currentTx.map(t => `${t.id}:${t.tipe}:${t.kategori}:${t.nominal}`),
-                yearTx: dataTransaksi
-                    .filter(t => {
-                        const d = new Date(t.tanggal);
-                        return !isNaN(d) && d.getFullYear() === selectedYear;
-                    })
-                    .map(t => `${t.id}:${t.tanggal}:${t.tipe}:${t.nominal}`)
-            });
-
-            if (chartSig === lastChartSnapshotSig) {
-                return;
-            }
-            lastChartSnapshotSig = chartSig;
-
-            const valMasukEl = document.getElementById('distribusiPemasukanVal');
-            const valKeluarEl = document.getElementById('distribusiPengeluaranVal');
-            if (valMasukEl) valMasukEl.innerText = formatRupiah(totalMasuk);
-            if (valKeluarEl) valKeluarEl.innerText = formatRupiah(totalKeluar);
-
-            const kategoriMap = {};
-            currentTx.forEach(t => {
-                const katName = (t.kategori || 'Lainnya').trim();
-                const isMasuk = t.tipe === 'pemasukan';
-                const key = `${t.tipe}__${katName.toLowerCase()}`;
-                if (!kategoriMap[key]) {
-                    kategoriMap[key] = { label: katName, tipe: t.tipe, isMasuk, total: 0 };
-                }
-                kategoriMap[key].total += parseFloat(t.nominal || 0);
-            });
-
-            const sortedItems = Object.values(kategoriMap)
-                .filter(item => item.total > 0)
-                .sort((a, b) => b.total - a.total);
-
-            const masukPalette = ['#10b981', '#0ea5e9', '#14b8a6', '#22c55e', '#3b82f6'];
-            const keluarPalette = ['#f43f5e', '#f59e0b', '#fb7185', '#ef4444', '#f97316'];
-            let masukIdx = 0;
-            let keluarIdx = 0;
-
-            const coloredItems = sortedItems.map(item => {
-                const color = item.isMasuk
-                    ? masukPalette[masukIdx++ % masukPalette.length]
-                    : keluarPalette[keluarIdx++ % keluarPalette.length];
-                return { ...item, color };
-            });
-
-            const legendContainer = document.getElementById('distribusiLegendList');
-
-            if (coloredItems.length === 0) {
-                donutChartInstance.data.labels = ['Belum ada data'];
-                donutChartInstance.data.datasets[0].data = [1];
-                donutChartInstance.data.datasets[0].backgroundColor = ['#e2e8f0'];
-                if (legendContainer) {
-                    legendContainer.innerHTML = `
-                        <div class="text-xs text-slate-400 italic py-2">
-                            Belum ada transaksi masuk atau keluar pada periode ini.
-                        </div>
-                    `;
-                }
-            } else {
-                donutChartInstance.data.labels = coloredItems.map(i => `${i.label} (${i.isMasuk ? 'Masuk' : 'Keluar'})`);
-                donutChartInstance.data.datasets[0].data = coloredItems.map(i => i.total);
-                donutChartInstance.data.datasets[0].backgroundColor = coloredItems.map(i => i.color);
-
-                if (legendContainer) {
-                    legendContainer.innerHTML = coloredItems.map(item => `
-                        <div class="flex items-center justify-between gap-3 text-xs">
-                            <div class="flex items-center gap-2.5 min-w-0">
-                                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${item.color};"></span>
-                                <span class="text-slate-600 truncate font-medium">${escapeHtml(item.label)}</span>
-                            </div>
-                            <span class="font-semibold text-slate-900 tabular-nums shrink-0">${formatRupiah(item.total)}</span>
-                        </div>
-                    `).join('');
-                }
-            }
-            donutChartInstance.update();
-
-            document.getElementById('trendYearLabel').innerText = selectedYear;
-            const monthlyMasuk = Array(12).fill(0);
-            const monthlyKeluar = Array(12).fill(0);
-
-            dataTransaksi.forEach(t => {
-                const d = new Date(t.tanggal);
-                if (!isNaN(d) && d.getFullYear() === selectedYear) {
-                    const m = d.getMonth();
-                    if (t.tipe === 'pemasukan') monthlyMasuk[m] += parseFloat(t.nominal || 0);
-                    if (t.tipe === 'pengeluaran') monthlyKeluar[m] += parseFloat(t.nominal || 0);
-                }
-            });
-
-            lineChartInstance.data.datasets[0].data = monthlyMasuk;
-            lineChartInstance.data.datasets[1].data = monthlyKeluar;
-            lineChartInstance.update();
-        }
-
-        // ================= UTILITIES =================
+        // ================= UTILITY HELPERS =================
         function formatRupiah(num) {
             const val = parseFloat(num) || 0;
-            return 'Rp ' + val.toLocaleString('id-ID');
+            const prefix = val < 0 ? '-Rp ' : 'Rp ';
+            return prefix + Math.abs(val).toLocaleString('id-ID');
         }
 
         function formatTanggal(dateStr) {
             if (!dateStr) return '-';
             const d = new Date(dateStr);
             if (isNaN(d)) return dateStr;
-            return `${d.getDate()} ${monthNames[d.getMonth()].slice(0, 3)} ${d.getFullYear()}`;
+            const day = String(d.getDate()).padStart(2, '0');
+            const m = monthNames[d.getMonth()].slice(0, 3);
+            const y = d.getFullYear();
+            return `${day} ${m} ${y}`;
         }
 
-        function escapeHtml(text) {
-            if (!text) return '';
-            const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
-            return String(text).replace(/[&<>"']/g, m => map[m]);
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str).replace(/[&<>"']/g, function(m) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
+            });
         }
 
-        function showToast(msg, type = 'info') {
+        function showToast(msg, type = 'success') {
             const container = document.getElementById('toastContainer');
             const toast = document.createElement('div');
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-xl text-xs font-semibold text-white transition-all duration-300 transform translate-x-full ${
+                type === 'success' ? 'bg-emerald-600' : (type === 'error' ? 'bg-rose-600' : 'bg-slate-800')
+            }`;
 
-            let colors = "bg-slate-800 text-white border-slate-700";
-            let icon = `<i class="fa-solid fa-circle-info text-sky-400"></i>`;
-
-            if (type === 'success') {
-                colors = "bg-emerald-900 text-white border-emerald-700";
-                icon = `<i class="fa-solid fa-circle-check text-emerald-400"></i>`;
-            } else if (type === 'error') {
-                colors = "bg-rose-900 text-white border-rose-700";
-                icon = `<i class="fa-solid fa-triangle-exclamation text-rose-400"></i>`;
-            }
-
-            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-xl border text-xs font-semibold transform transition duration-300 translate-x-0 ${colors}`;
-            toast.innerHTML = `${icon} <span>${escapeHtml(msg)}</span>`;
+            const icon = type === 'success' ? 'fa-circle-check' : (type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-info');
+            toast.innerHTML = `<i class="fa-solid ${icon} text-sm"></i> <span>${msg}</span>`;
 
             container.appendChild(toast);
 
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-x-full');
+            });
+
             setTimeout(() => {
-                toast.classList.add('opacity-0', 'translate-x-4');
+                toast.classList.add('opacity-0', 'translate-x-full');
                 setTimeout(() => toast.remove(), 300);
             }, 3200);
         }
