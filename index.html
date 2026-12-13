@@ -4924,20 +4924,26 @@
 
             const shortPeriod = formatPeriodKeyToShort(periodKey);
             const norm = normalizeInfoRekening(infoRekening);
-            let rekInfoLines = [];
-            if (norm.bank1 && norm.noRek1) {
-                rekInfoLines.push(`• ${norm.bank1}: ${norm.noRek1} (a.n. ${norm.atasNama1 || '-'})`);
+
+            const rekInfoLines = [];
+            if (norm.bank1 || norm.noRek1 || norm.atasNama1) {
+                rekInfoLines.push(
+                    `- Rekening 1 (${norm.bank1 || 'Bank'}): ${norm.noRek1 || '-'} a.n. ${norm.atasNama1 || '-'}`
+                );
             }
-            if (norm.bank2 && norm.noRek2) {
-                rekInfoLines.push(`• ${norm.bank2}: ${norm.noRek2} (a.n. ${norm.atasNama2 || '-'})`);
+            if (norm.bank2 || norm.noRek2 || norm.atasNama2) {
+                rekInfoLines.push(
+                    `- Rekening 2 (${norm.bank2 || 'E-Wallet'}): ${norm.noRek2 || '-'} a.n. ${norm.atasNama2 || '-'}`
+                );
             }
 
             const textLines = [
-                `Halo *${member.nama}*,`,
-                `Mengingatkan untuk pembayaran iuran kas periode *${shortPeriod}* sebesar *${formatRupiah(member.iuran)}*.`,
-                ...(rekInfoLines.length > 0 ? ['', 'Rekening tujuan transfer:', ...rekInfoLines] : []),
+                `Halo ${member.nama},`,
                 '',
-                'Terima kasih atas partisipasinya.'
+                `Mengingatkan untuk pembayaran iuran kas periode ${shortPeriod} sebesar ${formatRupiah(member.iuran)}.`,
+                ...(rekInfoLines.length > 0 ? ['', 'Pembayaran dapat ditransfer ke:', ...rekInfoLines] : []),
+                '',
+                'Setelah transfer, mohon unggah bukti pembayaran melalui aplikasi *Buku Kas Modern*. Terima kasih!'
             ];
 
             const encodedMsg = encodeURIComponent(textLines.join('\n'));
