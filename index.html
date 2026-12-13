@@ -2536,7 +2536,7 @@
 
             setInterval(() => {
                 if (isAdminAuthenticated && Date.now() >= adminSessionExpiresAt) {
-                    clearAdminSession('Sesi admin habis (15 menit tidak aktif). Silakan masukkan PIN kembali.');
+                    clearAdminSession('Sesi admin habis (30 menit tidak aktif). Silakan masukkan PIN kembali.');
                     return;
                 }
                 if (isAdminSessionValid() && (adminSessionExpiresAt - Date.now()) < (3 * 60 * 1000)) {
@@ -3061,7 +3061,7 @@
                     setAdminSession(res.token, res.expiresInMs || ADMIN_SESSION_DURATION_MS);
                     document.getElementById('adminPinModal').classList.add('hidden');
                     showAdminView();
-                    showToast('Login Admin berhasil! Sesi aktif 15 menit.', 'success');
+                    showToast('Login Admin berhasil! Sesi aktif 30 menit.', 'success');
                     await fetchAllFromSheet(true, true);
                     return;
                 }
