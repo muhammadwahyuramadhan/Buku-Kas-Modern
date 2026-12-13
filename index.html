@@ -1521,7 +1521,7 @@
         const TARGET_DRIVE_FOLDER_ID = '1HB7iKbJ_68HaUI6kkJyVFABThux6XXdH';
 
         // ================= KONFIGURASI SESI, POLLING & LOCKOUT PIN =================
-        const ADMIN_SESSION_DURATION_MS = 30 * 60 * 1000;
+        const ADMIN_SESSION_DURATION_MS = 15 * 60 * 1000;
         const ADMIN_SESSION_STORAGE_KEY = 'buku_kas_admin_session_v1';
         const PIN_LOCKOUT_STORAGE_KEY = 'buku_kas_pin_lockout_until';
         const PIN_FAIL_STORAGE_KEY = 'buku_kas_pin_fail_count';
@@ -2536,7 +2536,7 @@
 
             setInterval(() => {
                 if (isAdminAuthenticated && Date.now() >= adminSessionExpiresAt) {
-                    clearAdminSession('Sesi admin habis (30 menit tidak aktif). Silakan masukkan PIN kembali.');
+                    clearAdminSession('Sesi admin habis (15 menit tidak aktif). Silakan masukkan PIN kembali.');
                     return;
                 }
                 if (isAdminSessionValid() && (adminSessionExpiresAt - Date.now()) < (3 * 60 * 1000)) {
@@ -3061,7 +3061,7 @@
                     setAdminSession(res.token, res.expiresInMs || ADMIN_SESSION_DURATION_MS);
                     document.getElementById('adminPinModal').classList.add('hidden');
                     showAdminView();
-                    showToast('Login Admin berhasil! Sesi aktif 30 menit.', 'success');
+                    showToast('Login Admin berhasil! Sesi aktif 15 menit.', 'success');
                     await fetchAllFromSheet(true, true);
                     return;
                 }
