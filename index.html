@@ -329,7 +329,7 @@
                     <span>Ubah PIN</span>
                 </button>
                 <span class="hidden sm:inline-flex items-center gap-1 text-[11px] text-emerald-400 bg-emerald-950/60 border border-emerald-800/60 px-2.5 py-1 rounded-xl">
-                    <i class="fa-solid fa-shield-halved text-[10px]"></i> Mode Admin Terproteksi
+                    <i class="fa-solid fa-shield-halved text-[10px]"></i> Mode Admin Terproteksi (30 Menit)
                 </span>
             </div>
 
@@ -1520,14 +1520,18 @@
         const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxABXtM2amp1DhzshY_l5Foo6glj6a5F5Vrj8bkf9nRcKDNMRAdQ4RK8vzeb0eYr6p1/exec';
         const TARGET_DRIVE_FOLDER_ID = '1HB7iKbJ_68HaUI6kkJyVFABThux6XXdH';
 
-        // ================= KONFIGURASI SESI, POLLING & LOCKOUT PIN =================
-        const ADMIN_SESSION_DURATION_MS = 15 * 60 * 1000;
+        // ================= KONFIGURASI SESI (30 MENIT), POLLING & LOCKOUT PIN =================
+        const ADMIN_SESSION_DURATION_MS = 30 * 60 * 1000;
         const ADMIN_SESSION_STORAGE_KEY = 'buku_kas_admin_session_v1';
         const PIN_LOCKOUT_STORAGE_KEY = 'buku_kas_pin_lockout_until';
         const PIN_FAIL_STORAGE_KEY = 'buku_kas_pin_fail_count';
         const MAX_PIN_ATTEMPTS_CLIENT = 3;
         const PIN_LOCKOUT_DURATION_MS = 5 * 60 * 1000;
         const POLL_INTERVAL_MS = 6000;
+
+        // Batas awal rekap iuran lintas bulan: Desember 2026 (sebelum Des 2026 tidak dimunculkan)
+        const REKAP_MIN_YEAR = 2026;
+        const REKAP_MIN_MONTH = 12;
 
         const ADMIN_ONLY_ACTIONS = new Set([
             'extendSession',
@@ -2536,10 +2540,10 @@
 
             setInterval(() => {
                 if (isAdminAuthenticated && Date.now() >= adminSessionExpiresAt) {
-                    clearAdminSession('Sesi admin habis (15 menit tidak aktif). Silakan masukkan PIN kembali.');
+                    clearAdminSession('Sesi admin habis (30 menit tidak aktif). Silakan masukkan PIN kembali.');
                     return;
                 }
-                if (isAdminSessionValid() && (adminSessionExpiresAt - Date.now()) < (3 * 60 * 1000)) {
+                if (isAdminSessionValid() && (adminSessionExpiresAt - Date.now()) < (5 * 60 * 1000)) {
                     callAppsScriptPost({ action: 'extendSession' }, { maxRetries: 1 }).catch(() => {});
                 }
             }, 30000);
@@ -3061,7 +3065,7 @@
                     setAdminSession(res.token, res.expiresInMs || ADMIN_SESSION_DURATION_MS);
                     document.getElementById('adminPinModal').classList.add('hidden');
                     showAdminView();
-                    showToast('Login Admin berhasil! Sesi aktif 15 menit.', 'success');
+                    showToast('Login Admin berhasil! Sesi aktif 30 menit.', 'success');
                     await fetchAllFromSheet(true, true);
                     return;
                 }
@@ -3598,7 +3602,7 @@
                     statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700"><i class="fa-solid fa-circle-xmark"></i> Belum Bayar</span>`;
                 }
 
-                // TOMBOL AKSI ANGGOTA (Tombol Detail dihapus sesuai permintaan)
+                // TOMBOL KUITANSI & RIWAYAT / BAYAR (Tanpa tombol Detail)
                 let actionButtons = '';
                 if (status === 'lunas') {
                     actionButtons = `
@@ -4169,40 +4173,51 @@
         }
 
         // ================= RIWAYAT IURAN BULANAN & KUITANSI DIGITAL LUNAS =================
+        // Mulai dari Desember 2026 (2026-12), berlanjut per tahun (Des 2026 - Des 2027, 2028, dst.)
+        // Bulan sebelum Desember 2026 tidak pernah ditampilkan.
         function generateMemberPeriodKeys(member) {
             const now = new Date();
             const curYear = now.getFullYear();
 
-            let startYear = curYear;
-            let startMonth = 1;
+            // Batas awal absolut adalah Desember 2026 (REKAP_MIN_YEAR = 2026, REKAP_MIN_MONTH = 12)
+            let startYear = REKAP_MIN_YEAR;
+            let startMonth = REKAP_MIN_MONTH;
 
             if (member && member.tanggalDaftar && /^\d{4}-\d{2}/.test(member.tanggalDaftar)) {
                 const [dy, dm] = member.tanggalDaftar.split('-').map(Number);
                 if (dy && dm) {
-                    startYear = dy;
-                    startMonth = dm;
+                    if (dy > REKAP_MIN_YEAR || (dy === REKAP_MIN_YEAR && dm > REKAP_MIN_MONTH)) {
+                        startYear = dy;
+                        startMonth = dm;
+                    }
                 }
             }
 
-            // Pastikan seluruh tahun dari tahun terdaftar hingga minimal tahun saat ini (Jan-Des) tersedia
-            let maxYear = Math.max(curYear, startYear);
+            // Batas akhir: Desember tahun berikutnya (misal jika saat ini 2026 -> sampai Des 2027; jika 2027 -> sampai Des 2028, dst.)
+            let endYear = Math.max(curYear, REKAP_MIN_YEAR) + 1;
+            const endMonth = 12;
+
+            // Cek jika ada data periode di tahun yang lebih jauh lagi
             if (member && member.periods) {
                 Object.keys(member.periods).forEach(pk => {
                     if (/^\d{4}-\d{2}$/.test(pk)) {
                         const py = parseInt(pk.slice(0, 4), 10);
-                        if (!isNaN(py) && py > maxYear) maxYear = py;
+                        if (py > endYear) endYear = py;
                     }
                 });
             }
 
+            const minPeriodKey = `${REKAP_MIN_YEAR}-${String(REKAP_MIN_MONTH).padStart(2, '0')}`;
             const keySet = new Set();
             let y = startYear;
             let m = startMonth;
             let guard = 0;
 
-            // Bangun daftar bulan dari bulan terdaftar sampai Desember pada maxYear (Jan-Des penuh per tahun)
-            while (y <= maxYear && guard < 240) {
-                keySet.add(`${y}-${String(m).padStart(2, '0')}`);
+            while ((y < endYear || (y === endYear && m <= endMonth)) && guard < 240) {
+                const pk = `${y}-${String(m).padStart(2, '0')}`;
+                if (pk >= minPeriodKey) {
+                    keySet.add(pk);
+                }
                 m++;
                 if (m > 12) {
                     m = 1;
@@ -4213,11 +4228,13 @@
 
             if (member && member.periods) {
                 Object.keys(member.periods).forEach(pk => {
-                    if (/^\d{4}-\d{2}$/.test(pk)) keySet.add(pk);
+                    if (/^\d{4}-\d{2}$/.test(pk) && pk >= minPeriodKey) {
+                        keySet.add(pk);
+                    }
                 });
             }
 
-            // Urutkan kronologis dari bulan paling awal (misal Des 2026 -> Jan 2027 ... Des 2027 -> Jan 2028 ... Des 2028)
+            // Urutkan kronologis dari Des 2026 -> Jan 2027 -> ... -> Des 2027 -> 2028 dst.
             return Array.from(keySet).sort((a, b) => a.localeCompare(b));
         }
 
@@ -4231,17 +4248,18 @@
 
             const keys = generateMemberPeriodKeys(member);
             const years = Array.from(new Set(keys.map(k => k.slice(0, 4)))).sort((a, b) => a.localeCompare(b));
-            const currentYearStr = String(new Date().getFullYear());
+            const minYear = years.length > 0 ? years[0] : String(REKAP_MIN_YEAR);
+            const maxYear = years.length > 0 ? years[years.length - 1] : String(REKAP_MIN_YEAR + 1);
+            const allLabel = minYear === maxYear ? `Semua Tahun (${minYear})` : `Semua Tahun (${minYear}–${maxYear})`;
 
             const yearSelect = document.getElementById('riwayatTahunFilter');
-            yearSelect.innerHTML = `<option value="all">Semua Tahun</option>` +
+            yearSelect.innerHTML = `<option value="all">${escapeHtml(allLabel)}</option>` +
                 years.map(yr => `<option value="${escapeHtml(yr)}">Tahun ${escapeHtml(yr)}</option>`).join('');
 
-            // Otomatis pilih tahun saat ini jika tersedia di daftar tahun anggota
+            // Otomatis pilih tahun saat ini pada dropdown (atau tahun awal jika tersedia)
+            const currentYearStr = String(new Date().getFullYear());
             if (years.includes(currentYearStr)) {
                 yearSelect.value = currentYearStr;
-            } else if (years.length > 0) {
-                yearSelect.value = years[years.length - 1];
             } else {
                 yearSelect.value = 'all';
             }
@@ -4347,51 +4365,51 @@
             const pData = (member.periods && member.periods[periodKey]) ? member.periods[periodKey] : {};
             const st = pData.status || pData.statusBayar || 'belum';
             if (st !== 'lunas') {
-                showToast('Kuitansi hanya tersedia untuk tagihan yang sudah Lunas.', 'info');
+                showToast('Kuitansi digital hanya tersedia untuk tagihan yang sudah Lunas.', 'info');
                 return;
             }
 
             const shortPeriod = formatPeriodKeyToShort(periodKey);
-            const noKuitansi = `KWT-${periodKey.replace('-', '')}-${String(member.id).slice(-4).toUpperCase()}`;
+            const cleanId = String(member.id || 'MBR').replace(/[^a-zA-Z0-9]/g, '').slice(-4).toUpperCase();
+            const receiptNo = `KWT-${periodKey.replace('-', '')}-${cleanId}`;
             const tglLunas = pData.tanggalBayar || '-';
-            const normRek = normalizeInfoRekening(infoRekening);
-            const bendahara = normRek.atasNama1 ? maskPersonName(normRek.atasNama1) : 'Bendahara Buku Kas Modern';
-            const nominalFmt = formatRupiah(member.iuran);
+            const bendaharaName = infoRekening.atasNama1 || infoRekening.atasNama || 'Bendahara Kas';
+            const nominalStr = formatRupiah(member.iuran);
+            const bukti = getBuktiSource(memberId, periodKey);
 
-            document.getElementById('kuitansiNo').innerText = noKuitansi;
+            document.getElementById('kuitansiNo').innerText = receiptNo;
             document.getElementById('kuitansiNama').innerText = member.nama;
-            document.getElementById('kuitansiKeperluan').innerText = `Iuran Kas Periode ${shortPeriod}`;
+            document.getElementById('kuitansiKeperluan').innerText = `Iuran Kas Bulan ${shortPeriod}`;
             document.getElementById('kuitansiTanggal').innerText = tglLunas;
-            document.getElementById('kuitansiBendahara').innerText = bendahara;
-            document.getElementById('kuitansiNominal').innerText = nominalFmt;
+            document.getElementById('kuitansiBendahara').innerText = bendaharaName;
+            document.getElementById('kuitansiNominal').innerText = nominalStr;
 
             // Tampilkan tombol Lihat Foto Bukti Transfer di dalam Kuitansi bila tersedia
-            const bukti = getBuktiSource(memberId, periodKey);
-            const kuitansiBuktiRow = document.getElementById('kuitansiBuktiRow');
-            const kuitansiBuktiSlot = document.getElementById('kuitansiBuktiActionSlot');
-            if (kuitansiBuktiRow && kuitansiBuktiSlot) {
+            const buktiRow = document.getElementById('kuitansiBuktiRow');
+            const buktiSlot = document.getElementById('kuitansiBuktiActionSlot');
+            if (buktiRow && buktiSlot) {
                 if (bukti) {
-                    kuitansiBuktiRow.classList.remove('hidden');
-                    kuitansiBuktiSlot.innerHTML = `
-                        <button type="button" onclick="openBuktiLightbox('${escapeHtml(member.id)}', '${escapeHtml(periodKey)}')" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-[11px] font-bold bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 transition">
+                    buktiRow.classList.remove('hidden');
+                    buktiSlot.innerHTML = `
+                        <button type="button" onclick="openBuktiLightbox('${escapeHtml(member.id)}', '${escapeHtml(periodKey)}')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 transition">
                             <i class="fa-solid fa-image"></i>
                             <span>Lihat Foto Bukti</span>
                         </button>
                     `;
                 } else {
-                    kuitansiBuktiRow.classList.add('hidden');
-                    kuitansiBuktiSlot.innerHTML = '';
+                    buktiRow.classList.add('hidden');
+                    buktiSlot.innerHTML = '';
                 }
             }
 
             activeKuitansiText = [
-                `KUITANSI DIGITAL LUNAS - BUKU KAS MODERN`,
-                `No. Kuitansi : ${noKuitansi}`,
-                `Nama Anggota : ${member.nama}`,
-                `Pembayaran   : Iuran Kas Periode ${shortPeriod}`,
-                `Nominal      : ${nominalFmt}`,
+                `*KUITANSI DIGITAL LUNAS - BUKU KAS MODERN*`,
+                `No. Kuitansi: ${receiptNo}`,
+                `Telah Terima Dari: ${member.nama}`,
+                `Untuk Pembayaran: Iuran Kas Bulan ${shortPeriod}`,
+                `Jumlah Dibayar: ${nominalStr}`,
                 `Tanggal Lunas: ${tglLunas}`,
-                `Status       : LUNAS`
+                `Status: LUNAS`
             ].join('\n');
 
             document.getElementById('kuitansiModal').classList.remove('hidden');
@@ -4404,14 +4422,14 @@
         function copyKuitansiTeks() {
             if (!activeKuitansiText) return;
             navigator.clipboard.writeText(activeKuitansiText).then(() => {
-                showToast('Teks kuitansi lunas berhasil disalin!', 'success');
+                showToast('Teks kuitansi digital berhasil disalin!', 'success');
             }).catch(() => {
                 showToast('Gagal menyalin teks kuitansi.', 'error');
             });
         }
 
-        // ================= RENDER ADMIN DASHBOARD =================
-        function switchAdminSubTab(sub) {
+        // ================= ADMIN VIEW LOGIC =================
+        function switchAdminSubTab(subName) {
             if (!isAdminSessionValid()) {
                 openPinModal();
                 return;
@@ -4424,15 +4442,14 @@
             document.getElementById('subTabAnggota').className = "px-4 py-2 text-xs font-bold rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 transition flex items-center gap-2 whitespace-nowrap relative";
             document.getElementById('subTabKasAwal').className = "px-4 py-2 text-xs font-bold rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 transition flex items-center gap-2 whitespace-nowrap";
 
-            if (sub === 'transaksi') {
+            if (subName === 'transaksi') {
                 document.getElementById('adminSubTransaksi').classList.remove('hidden');
                 document.getElementById('subTabTx').className = "px-4 py-2 text-xs font-bold rounded-xl bg-brand-600 text-white shadow-sm transition flex items-center gap-2 whitespace-nowrap";
-            } else if (sub === 'anggota') {
+            } else if (subName === 'anggota') {
                 document.getElementById('adminSubAnggota').classList.remove('hidden');
                 document.getElementById('subTabAnggota').className = "px-4 py-2 text-xs font-bold rounded-xl bg-brand-600 text-white shadow-sm transition flex items-center gap-2 whitespace-nowrap relative";
                 updateAdminAnggotaFilterDisplay();
-                renderAdminAnggota();
-            } else if (sub === 'kasAwal') {
+            } else if (subName === 'kasAwal') {
                 document.getElementById('adminSubKasAwal').classList.remove('hidden');
                 document.getElementById('subTabKasAwal').className = "px-4 py-2 text-xs font-bold rounded-xl bg-brand-600 text-white shadow-sm transition flex items-center gap-2 whitespace-nowrap";
                 syncAdminKasAwalDisplay();
@@ -4440,6 +4457,75 @@
                 syncAdminRekPreview();
                 updateRealLocalCacheSize();
             }
+        }
+
+        function syncAdminRekPreview() {
+            const norm = normalizeInfoRekening(infoRekening);
+            const b1 = (document.getElementById('inputNamaBank1')?.value || '').trim() || norm.bank1 || '-';
+            const r1 = (document.getElementById('inputNoRek1')?.value || '').trim() || norm.noRek1 || '-';
+            const a1 = (document.getElementById('inputAtasNama1')?.value || '').trim() || norm.atasNama1 || '-';
+
+            const b2 = (document.getElementById('inputNamaBank2')?.value || '').trim() || norm.bank2 || '-';
+            const r2 = (document.getElementById('inputNoRek2')?.value || '').trim() || norm.noRek2 || '-';
+            const a2 = (document.getElementById('inputAtasNama2')?.value || '').trim() || norm.atasNama2 || '-';
+
+            const elB1 = document.getElementById('adminPreviewBank1');
+            const elR1 = document.getElementById('adminPreviewNoRek1');
+            const elA1 = document.getElementById('adminPreviewAtasNama1');
+            const elB2 = document.getElementById('adminPreviewBank2');
+            const elR2 = document.getElementById('adminPreviewNoRek2');
+            const elA2 = document.getElementById('adminPreviewAtasNama2');
+
+            if (elB1) elB1.innerText = b1;
+            if (elR1) elR1.innerText = r1;
+            if (elA1) elA1.innerText = a1 === '-' ? 'a.n. -' : `a.n. ${a1}`;
+
+            if (elB2) elB2.innerText = b2;
+            if (elR2) elR2.innerText = r2;
+            if (elA2) elA2.innerText = a2 === '-' ? 'a.n. -' : `a.n. ${a2}`;
+        }
+
+        function renderAdmin() {
+            updateAdminAnggotaFilterDisplay();
+            renderAdminTransaksi();
+            renderAdminAnggota();
+        }
+
+        function renderAdminTransaksi() {
+            const tbody = document.getElementById('transaksiAdminBody');
+            if (dataTransaksi.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center py-8 text-slate-400">Belum ada data transaksi.</td></tr>`;
+                return;
+            }
+
+            const sortedList = sortTransaksiTerbaru(dataTransaksi);
+
+            tbody.innerHTML = sortedList.map(tx => {
+                const isMasuk = tx.tipe === 'pemasukan';
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="p-3.5 font-medium text-slate-700 whitespace-nowrap">${escapeHtml(tx.tanggal)}</td>
+                        <td class="p-3.5">
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${isMasuk ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
+                                ${isMasuk ? 'Masuk' : 'Keluar'}
+                            </span>
+                        </td>
+                        <td class="p-3.5 font-medium text-slate-700">${escapeHtml(tx.kategori)}</td>
+                        <td class="p-3.5 text-slate-500 max-w-xs truncate">${escapeHtml(tx.keterangan || '-')}</td>
+                        <td class="p-3.5 text-right font-bold whitespace-nowrap ${isMasuk ? 'text-emerald-600' : 'text-rose-600'}">
+                            ${formatRupiah(tx.nominal)}
+                        </td>
+                        <td class="p-3.5 text-center space-x-1 whitespace-nowrap">
+                            <button onclick="openModalEditTransaksi('${escapeHtml(tx.id)}')" class="p-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-600 transition" title="Edit">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                            </button>
+                            <button onclick="deleteTransaksi('${escapeHtml(tx.id)}')" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 transition" title="Hapus">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
         }
 
         function setAdminAnggotaStatusFilter(status) {
@@ -4492,55 +4578,29 @@
             renderAdminAnggota();
         }
 
-        function renderAdmin() {
-            const tbody = document.getElementById('transaksiAdminBody');
-            const sortedTx = sortTransaksiTerbaru(dataTransaksi);
-
-            if (sortedTx.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="6" class="text-center py-8 text-slate-400">Belum ada transaksi tercatat.</td></tr>`;
-            } else {
-                tbody.innerHTML = sortedTx.map(tx => {
-                    const isMasuk = tx.tipe === 'pemasukan';
-                    return `
-                        <tr class="hover:bg-slate-50 transition">
-                            <td class="p-3.5 font-medium whitespace-nowrap">${escapeHtml(tx.tanggal)}</td>
-                            <td class="p-3.5">
-                                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${isMasuk ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
-                                    ${isMasuk ? 'Pemasukan' : 'Pengeluaran'}
-                                </span>
-                            </td>
-                            <td class="p-3.5 font-semibold text-slate-700">${escapeHtml(tx.kategori)}</td>
-                            <td class="p-3.5 text-slate-500 max-w-xs truncate">${escapeHtml(tx.keterangan || '-')}</td>
-                            <td class="p-3.5 text-right font-bold whitespace-nowrap ${isMasuk ? 'text-emerald-600' : 'text-rose-600'}">
-                                ${formatRupiah(tx.nominal)}
-                            </td>
-                            <td class="p-3.5 text-center whitespace-nowrap space-x-1">
-                                <button onclick="editTransaksi('${escapeHtml(tx.id)}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-brand-100 text-slate-600 hover:text-brand-700 transition" title="Edit">
-                                    <i class="fa-solid fa-pen"></i>
-                                </button>
-                                <button onclick="deleteTransaksi('${escapeHtml(tx.id)}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 transition" title="Hapus">
-                                    <i class="fa-solid fa-trash"></i>
-                                </button>
-                            </td>
-                        </tr>
-                    `;
-                }).join('');
-            }
-
-            renderAdminAnggota();
-        }
-
         function renderAdminAnggota() {
-            const adminAnggotaList = document.getElementById('anggotaAdminList');
-            const periodKey = getAdminTargetPeriodKey();
-            const shortPeriod = formatPeriodKeyToShort(periodKey);
+            const container = document.getElementById('anggotaAdminList');
+            const targetPeriodKey = getAdminTargetPeriodKey();
+            const shortTargetPeriod = formatPeriodKeyToShort(targetPeriodKey);
             const searchQuery = (document.getElementById('searchAdminAnggotaInput')?.value || '').toLowerCase().trim();
 
             let pendingCount = 0;
+            let countSemua = 0;
+            let countBelum = 0;
+            let countPending = 0;
+            let countLunas = 0;
+
             dataAnggota.forEach(m => {
-                const pData = (m.periods && m.periods[periodKey]) ? m.periods[periodKey] : {};
-                const st = pData.status || pData.statusBayar || 'belum';
-                if (st === 'pending') pendingCount++;
+                if (m.periods) {
+                    if (adminAnggotaFilterActive) {
+                        const p = m.periods[targetPeriodKey];
+                        if (p && (p.status || p.statusBayar) === 'pending') pendingCount++;
+                    } else {
+                        Object.values(m.periods).forEach(p => {
+                            if (p && (p.status || p.statusBayar) === 'pending') pendingCount++;
+                        });
+                    }
+                }
             });
 
             const pendingBadge = document.getElementById('adminPendingBadge');
@@ -4551,215 +4611,174 @@
                 pendingBadge.classList.add('hidden');
             }
 
-            const eligibleMembers = dataAnggota.filter(member => {
-                if (adminAnggotaFilterActive && member.tanggalDaftar && member.tanggalDaftar.slice(0, 7) > periodKey) {
-                    return false;
-                }
-                return true;
-            });
+            if (dataAnggota.length === 0) {
+                ['adminCountStatusSemua', 'adminCountStatusBelum', 'adminCountStatusPending', 'adminCountStatusLunas'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.innerText = '0';
+                });
+                container.innerHTML = `<div class="col-span-full text-center py-8 text-slate-400 text-xs">Belum ada anggota terdaftar.</div>`;
+                return;
+            }
 
-            let cntSemua = 0;
-            let cntBelum = 0;
-            let cntPending = 0;
-            let cntLunas = 0;
+            const evaluatedMembers = dataAnggota
+                .filter(member => {
+                    if (adminAnggotaFilterActive && member.tanggalDaftar && member.tanggalDaftar.slice(0, 7) > targetPeriodKey) {
+                        return false;
+                    }
+                    return true;
+                })
+                .map(member => {
+                    let activePeriodKey = targetPeriodKey;
+                    if (!adminAnggotaFilterActive && member.periods) {
+                        const pendingKeys = Object.keys(member.periods)
+                            .filter(pk => {
+                                const p = member.periods[pk];
+                                return p && (p.status || p.statusBayar) === 'pending';
+                            })
+                            .sort((a, b) => b.localeCompare(a));
+                        if (pendingKeys.length > 0) {
+                            activePeriodKey = pendingKeys[0];
+                        }
+                    }
 
-            eligibleMembers.forEach(m => {
-                const pData = (m.periods && m.periods[periodKey]) ? m.periods[periodKey] : {};
-                const st = pData.status || pData.statusBayar || 'belum';
-                cntSemua++;
-                if (st === 'lunas') cntLunas++;
-                else if (st === 'pending') cntPending++;
-                else cntBelum++;
-            });
+                    const periodData = (member.periods && member.periods[activePeriodKey]) ? member.periods[activePeriodKey] : {};
+                    const status = periodData.status || periodData.statusBayar || 'belum';
 
-            const elAdmSemua = document.getElementById('adminCountStatusSemua');
-            const elAdmBelum = document.getElementById('adminCountStatusBelum');
-            const elAdmPending = document.getElementById('adminCountStatusPending');
-            const elAdmLunas = document.getElementById('adminCountStatusLunas');
-            if (elAdmSemua) elAdmSemua.innerText = String(cntSemua);
-            if (elAdmBelum) elAdmBelum.innerText = String(cntBelum);
-            if (elAdmPending) elAdmPending.innerText = String(cntPending);
-            if (elAdmLunas) elAdmLunas.innerText = String(cntLunas);
+                    countSemua++;
+                    if (status === 'lunas') countLunas++;
+                    else if (status === 'pending') countPending++;
+                    else countBelum++;
 
-            const filteredMembers = eligibleMembers.filter(member => {
-                const pData = (member.periods && member.periods[periodKey]) ? member.periods[periodKey] : {};
-                const st = pData.status || pData.statusBayar || 'belum';
-
-                if (activeAdminMemberStatusFilter !== 'semua' && st !== activeAdminMemberStatusFilter) {
-                    return false;
-                }
-
-                if (searchQuery) {
-                    const matchName = (member.nama || '').toLowerCase().includes(searchQuery);
-                    const matchPhone = (member.noHp || '').toLowerCase().includes(searchQuery) || (member.noHpMasked || '').toLowerCase().includes(searchQuery);
-                    if (!matchName && !matchPhone) return false;
-                }
-
-                return true;
-            });
-
-            if (filteredMembers.length === 0) {
-                adminAnggotaList.innerHTML = `<div class="col-span-full text-center py-8 text-slate-400 text-xs">Tidak ada anggota yang cocok dengan pencarian atau filter status untuk periode ${escapeHtml(shortPeriod)}.</div>`;
-            } else {
-                const sortedAnggota = [...filteredMembers].sort((a, b) => {
-                    const sa = ((a.periods && a.periods[periodKey]) ? (a.periods[periodKey].status || a.periods[periodKey].statusBayar) : 'belum');
-                    const sb = ((b.periods && b.periods[periodKey]) ? (b.periods[periodKey].status || b.periods[periodKey].statusBayar) : 'belum');
-                    const order = { pending: 0, belum: 1, lunas: 2 };
-                    return (order[sa] ?? 1) - (order[sb] ?? 1);
+                    return {
+                        member,
+                        activePeriodKey,
+                        periodData,
+                        status
+                    };
                 });
 
-                adminAnggotaList.innerHTML = sortedAnggota.map(member => {
-                    const periodData = (member.periods && member.periods[periodKey]) ? member.periods[periodKey] : {};
-                    const status = periodData.status || periodData.statusBayar || 'belum';
-                    const bukti = getBuktiSource(member.id, periodKey);
-                    const displayPhone = getDisplayPhoneNumber(member);
-                    const alasanTolak = periodData.alasanTolak || '';
+            const elAdminSemua = document.getElementById('adminCountStatusSemua');
+            const elAdminBelum = document.getElementById('adminCountStatusBelum');
+            const elAdminPending = document.getElementById('adminCountStatusPending');
+            const elAdminLunas = document.getElementById('adminCountStatusLunas');
+            if (elAdminSemua) elAdminSemua.innerText = String(countSemua);
+            if (elAdminBelum) elAdminBelum.innerText = String(countBelum);
+            if (elAdminPending) elAdminPending.innerText = String(countPending);
+            if (elAdminLunas) elAdminLunas.innerText = String(countLunas);
 
-                    let statusBadge = '';
-                    let cardAccent = 'border-slate-200';
-                    if (status === 'lunas') {
-                        statusBadge = `<span class="text-[11px] font-bold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">Lunas (${escapeHtml(periodData.tanggalBayar || '-')})</span>`;
-                    } else if (status === 'pending') {
-                        statusBadge = `<span class="text-[11px] font-bold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full animate-pulse"><i class="fa-solid fa-hourglass-half mr-1"></i>Menunggu Konfirmasi</span>`;
-                        cardAccent = 'border-amber-300 bg-amber-50/20';
-                    } else {
-                        statusBadge = `<span class="text-[11px] font-bold text-rose-700 bg-rose-100 px-2.5 py-0.5 rounded-full">${alasanTolak ? 'Ditolak · Belum Bayar' : 'Belum Bayar'}</span>`;
-                    }
+            const filteredEvaluated = evaluatedMembers.filter(item => {
+                if (activeAdminMemberStatusFilter !== 'semua' && item.status !== activeAdminMemberStatusFilter) {
+                    return false;
+                }
+                if (searchQuery) {
+                    const nameMatch = item.member.nama.toLowerCase().includes(searchQuery);
+                    const hpMatch = String(item.member.noHp || '').toLowerCase().includes(searchQuery);
+                    if (!nameMatch && !hpMatch) return false;
+                }
+                return true;
+            });
 
-                    const buktiBtnHtml = bukti
-                        ? `<button type="button" onclick="openBuktiLightbox('${escapeHtml(member.id)}', '${escapeHtml(periodKey)}')" class="w-full bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 font-semibold text-xs py-2 rounded-xl transition flex items-center justify-center gap-1.5"><i class="fa-solid fa-image"></i> Lihat Bukti Foto Transfer</button>`
-                        : '';
+            if (filteredEvaluated.length === 0) {
+                container.innerHTML = `<div class="col-span-full text-center py-8 text-slate-400 text-xs">Tidak ada anggota yang cocok dengan pencarian atau filter status (${escapeHtml(shortTargetPeriod)}).</div>`;
+                return;
+            }
 
-                    let primaryActionHtml = '';
-                    if (status === 'pending') {
-                        primaryActionHtml = `
-                            ${buktiBtnHtml}
-                            <div class="grid grid-cols-2 gap-1.5">
-                                <button type="button" onclick="konfirmasiLunasAdmin('${escapeHtml(member.id)}', '${escapeHtml(periodKey)}')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs py-2 rounded-xl shadow-sm transition flex items-center justify-center gap-1">
-                                    <i class="fa-solid fa-check-double"></i> Konfirmasi Lunas
-                                </button>
-                                <button type="button" onclick="openTolakModal('${escapeHtml(member.id)}', '${escapeHtml(periodKey)}')" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold text-xs py-2 rounded-xl transition flex items-center justify-center gap-1">
-                                    <i class="fa-solid fa-xmark"></i> Tolak
-                                </button>
-                            </div>
-                        `;
-                    } else if (status === 'lunas') {
-                        primaryActionHtml = `
-                            ${buktiBtnHtml}
-                            <div class="grid grid-cols-2 gap-1.5">
-                                <button type="button" onclick="openKuitansiModal('${escapeHtml(member.id)}', '${escapeHtml(periodKey)}')" class="btn-kuitansi-cream font-bold text-xs py-2 rounded-xl transition flex items-center justify-center gap-1 shadow-2xs">
+            container.innerHTML = filteredEvaluated.map(({ member, activePeriodKey, periodData, status }) => {
+                const activePeriodShort = formatPeriodKeyToShort(activePeriodKey);
+                const bukti = getBuktiSource(member.id, activePeriodKey);
+                const alasanTolak = periodData.alasanTolak || '';
+
+                const buktiThumbHtml = bukti ? `
+                    <button type="button" onclick="openBuktiLightbox('${escapeHtml(member.id)}', '${escapeHtml(activePeriodKey)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-700 hover:bg-sky-200 transition">
+                        <i class="fa-solid fa-image"></i> Lihat Bukti Foto
+                    </button>
+                ` : '';
+
+                let statusSection = '';
+                if (status === 'lunas') {
+                    statusSection = `
+                        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs">
+                            <span class="font-bold text-emerald-700 flex items-center gap-1.5">
+                                <i class="fa-solid fa-circle-check"></i> Lunas (${escapeHtml(activePeriodShort)} · ${escapeHtml(periodData.tanggalBayar || '-')})
+                            </span>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" onclick="openKuitansiModal('${escapeHtml(member.id)}', '${escapeHtml(activePeriodKey)}')" class="btn-kuitansi-cream px-2 py-1 rounded-lg font-bold text-[10px] transition shadow-2xs" title="Lihat Kuitansi Lunas">
                                     <i class="fa-solid fa-file-invoice"></i> Kuitansi
                                 </button>
-                                <button type="button" onclick="toggleStatusTagihan('${escapeHtml(member.id)}', '${escapeHtml(periodKey)}')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs py-2 rounded-xl transition flex items-center justify-center gap-1">
-                                    <i class="fa-solid fa-rotate-left"></i> Batalkan Lunas
+                                <button onclick="toggleStatusTagihanAdmin('${escapeHtml(member.id)}', 'belum', '${escapeHtml(activePeriodKey)}')" class="text-[11px] bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 font-semibold px-2 py-1 rounded-lg transition">
+                                    Batalkan
                                 </button>
-                            </div>
-                        `;
-                    } else {
-                        primaryActionHtml = `
-                            ${buktiBtnHtml}
-                            <button type="button" onclick="toggleStatusTagihan('${escapeHtml(member.id)}', '${escapeHtml(periodKey)}')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs py-2 rounded-xl shadow-sm transition flex items-center justify-center gap-1">
-                                <i class="fa-solid fa-check"></i> Tandai Sudah Bayar (${escapeHtml(shortPeriod)})
-                            </button>
-                        `;
-                    }
-
-                    const waReminderBtn = status !== 'lunas'
-                        ? `<button type="button" onclick="kirimPengingatWa('${escapeHtml(member.id)}', '${escapeHtml(periodKey)}')" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2.5 py-2 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1" title="Kirim Pengingat Tagihan via WhatsApp">
-                                <i class="fa-brands fa-whatsapp text-sm"></i>
-                           </button>`
-                        : '';
-
-                    const tolakAdminSnippet = (status === 'belum' && alasanTolak)
-                        ? `<div class="text-[11px] text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-2.5 py-1.5"><strong>Alasan tolak:</strong> ${escapeHtml(alasanTolak)}</div>`
-                        : '';
-
-                    return `
-                        <div class="bg-white rounded-2xl p-4 shadow-sm border ${cardAccent} flex flex-col justify-between gap-3">
-                            <div>
-                                <div class="flex items-start justify-between gap-2">
-                                    <div>
-                                        <h4 class="font-bold text-slate-900 text-sm">${escapeHtml(member.nama)}</h4>
-                                        <p class="text-xs text-slate-500 mt-0.5"><i class="fa-brands fa-whatsapp text-emerald-500 mr-1"></i>${escapeHtml(displayPhone)}</p>
-                                    </div>
-                                    <span class="text-xs font-bold text-brand-700 bg-brand-50 px-2.5 py-1 rounded-xl shrink-0">
-                                        ${formatRupiah(member.iuran)}/bln
-                                    </span>
-                                </div>
-                                <div class="mt-2.5 pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs gap-1">
-                                    <span class="text-slate-400">Status ${escapeHtml(shortPeriod)}:</span>
-                                    ${statusBadge}
-                                </div>
-                                ${tolakAdminSnippet ? `<div class="mt-2">${tolakAdminSnippet}</div>` : ''}
-                            </div>
-
-                            <div class="flex flex-col gap-1.5 pt-1">
-                                ${primaryActionHtml}
-                                <div class="flex items-center justify-between gap-1.5">
-                                    <button type="button" onclick="openRiwayatAnggotaModal('${escapeHtml(member.id)}')" class="flex-1 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 font-semibold text-xs py-2 rounded-xl transition flex items-center justify-center gap-1">
-                                        <i class="fa-solid fa-clock-rotate-left"></i> Riwayat Iuran
-                                    </button>
-                                    ${waReminderBtn}
-                                    <button type="button" onclick="editAnggota('${escapeHtml(member.id)}')" class="p-2 rounded-xl bg-slate-100 hover:bg-brand-100 text-slate-600 hover:text-brand-700 text-xs transition" title="Edit Anggota">
-                                        <i class="fa-solid fa-pen"></i>
-                                    </button>
-                                    <button type="button" onclick="deleteAnggota('${escapeHtml(member.id)}')" class="p-2 rounded-xl bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 text-xs transition" title="Hapus Anggota">
-                                        <i class="fa-solid fa-trash"></i>
-                                    </button>
-                                </div>
                             </div>
                         </div>
                     `;
-                }).join('');
-            }
-        }
+                } else if (status === 'pending') {
+                    statusSection = `
+                        <div class="bg-amber-50 border border-amber-300 rounded-xl p-2.5 space-y-2 text-xs">
+                            <div class="flex items-center justify-between gap-1 text-amber-800 font-bold">
+                                <span class="flex items-center gap-1.5"><i class="fa-solid fa-bell animate-bounce"></i> Konfirmasi Masuk (${escapeHtml(activePeriodShort)})</span>
+                                ${buktiThumbHtml}
+                            </div>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <button onclick="toggleStatusTagihanAdmin('${escapeHtml(member.id)}', 'lunas', '${escapeHtml(activePeriodKey)}')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-1.5 rounded-lg transition flex items-center justify-center gap-1">
+                                    <i class="fa-solid fa-check"></i> Terima
+                                </button>
+                                <button onclick="openTolakModal('${escapeHtml(member.id)}', '${escapeHtml(activePeriodKey)}')" class="bg-rose-600 hover:bg-rose-700 text-white font-semibold py-1.5 rounded-lg transition flex items-center justify-center gap-1">
+                                    <i class="fa-solid fa-xmark"></i> Tolak
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    const waLink = generateWhatsappReminderLink(member, activePeriodKey);
+                    const tolakBadgeHtml = alasanTolak
+                        ? `<div class="text-[10px] text-rose-700 bg-rose-100/80 border border-rose-200 rounded-lg px-2 py-1"><strong>Ditolak:</strong> ${escapeHtml(alasanTolak)}</div>`
+                        : '';
+                    statusSection = `
+                        <div class="bg-rose-50/70 border border-rose-200 rounded-xl p-2.5 space-y-2 text-xs">
+                            <div class="flex items-center justify-between text-rose-700 font-bold">
+                                <span class="flex items-center gap-1.5"><i class="fa-solid fa-circle-xmark"></i> Belum Bayar (${escapeHtml(activePeriodShort)})</span>
+                                ${buktiThumbHtml}
+                            </div>
+                            ${tolakBadgeHtml}
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <button onclick="toggleStatusTagihanAdmin('${escapeHtml(member.id)}', 'lunas', '${escapeHtml(activePeriodKey)}')" class="bg-brand-600 hover:bg-brand-700 text-white font-semibold py-1.5 rounded-lg transition flex items-center justify-center gap-1">
+                                    <i class="fa-solid fa-check-double"></i> Tandai Lunas
+                                </button>
+                                <a href="${escapeHtml(waLink)}" target="_blank" rel="noopener noreferrer" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-1.5 rounded-lg transition flex items-center justify-center gap-1">
+                                    <i class="fa-brands fa-whatsapp"></i> Ingatkan WA
+                                </a>
+                            </div>
+                        </div>
+                    `;
+                }
 
-        // ================= PENGINGAT WHATSAPP & MODAL TOLAK KONFIRMASI (ADMIN) =================
-        function kirimPengingatWa(memberId, periodKey) {
-            if (!isAdminSessionValid()) {
-                openPinModal();
-                return;
-            }
-            const member = dataAnggota.find(m => m.id === memberId);
-            if (!member) return;
+                return `
+                    <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex flex-col justify-between gap-3">
+                        <div class="flex items-start justify-between">
+                            <div>
+                                <h4 class="font-bold text-slate-900 text-sm">${escapeHtml(member.nama)}</h4>
+                                <p class="text-[11px] text-slate-400 flex items-center gap-1 mt-0.5">
+                                    <i class="fa-brands fa-whatsapp text-emerald-500"></i> ${escapeHtml(getDisplayPhoneNumber(member))}
+                                </p>
+                                <span class="text-xs font-semibold text-brand-600 mt-1 block">Iuran: ${formatRupiah(member.iuran)}</span>
+                            </div>
+                            <div class="flex items-center space-x-1">
+                                <button onclick="openRiwayatAnggotaModal('${escapeHtml(member.id)}')" class="p-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-600 transition" title="Riwayat Iuran Bulanan">
+                                    <i class="fa-solid fa-clock-rotate-left text-xs"></i>
+                                </button>
+                                <button onclick="openModalEditAnggota('${escapeHtml(member.id)}')" class="p-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-600 transition" title="Edit Anggota">
+                                    <i class="fa-solid fa-pen text-xs"></i>
+                                </button>
+                                <button onclick="deleteAnggota('${escapeHtml(member.id)}')" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 transition" title="Hapus Anggota">
+                                    <i class="fa-solid fa-trash text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
 
-            const rawPhone = String(member.noHp || '').replace(/\D/g, '');
-            if (!rawPhone || rawPhone.length < 8) {
-                showToast('Nomor WhatsApp anggota belum diisi atau tidak valid. Silakan edit data anggota terlebih dahulu.', 'error');
-                return;
-            }
-
-            let waPhone = rawPhone;
-            if (waPhone.startsWith('0')) {
-                waPhone = '62' + waPhone.slice(1);
-            } else if (!waPhone.startsWith('62')) {
-                waPhone = '62' + waPhone;
-            }
-
-            const shortPeriod = formatPeriodKeyToShort(periodKey);
-            const norm = normalizeInfoRekening(infoRekening);
-            const rekLines = [];
-            if (norm.bank1 && norm.noRek1) {
-                rekLines.push(`• Rekening 1 (${norm.bank1}): *${norm.noRek1}* a.n. ${norm.atasNama1 || '-'}`);
-            }
-            if (norm.bank2 && norm.noRek2) {
-                rekLines.push(`• Rekening 2 (${norm.bank2}): *${norm.noRek2}* a.n. ${norm.atasNama2 || '-'}`);
-            }
-            const rekText = rekLines.length > 0 ? rekLines.join('\n') : '• Rekening Bendahara (cek aplikasi)';
-
-            const pesan = [
-                `Halo Kak *${member.nama}*,`,
-                ``,
-                `Pengingat ramah tagihan iuran kas periode *${shortPeriod}* sebesar *${formatRupiah(member.iuran)}*.`,
-                ``,
-                `Pembayaran dapat ditransfer ke:`,
-                rekText,
-                ``,
-                `Setelah transfer, mohon unggah bukti pembayaran melalui aplikasi *Buku Kas Modern*. Terima kasih!`
-            ].join('\n');
-
-            const waUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(pesan)}`;
-            window.open(waUrl, '_blank', 'noopener,noreferrer');
+                        ${statusSection}
+                    </div>
+                `;
+            }).join('');
         }
 
         function openTolakModal(memberId, periodKey) {
@@ -4793,58 +4812,145 @@
                 openPinModal();
                 return;
             }
-
             const memberId = document.getElementById('tolakAnggotaId').value;
             const periodKey = document.getElementById('tolakPeriodKey').value;
             const alasan = document.getElementById('inputAlasanTolak').value.trim();
-            if (!memberId || !periodKey || !alasan) return;
+
+            if (!alasan) {
+                showToast('Harap isi alasan penolakan terlebih dahulu!', 'error');
+                return;
+            }
 
             await withActionLock(`tolak_${memberId}_${periodKey}`, 'btnSubmitTolak', async () => {
-                const member = dataAnggota.find(m => m.id === memberId);
-                if (!member) return;
+                closeTolakModal();
+                await toggleStatusTagihanAdmin(memberId, 'belum', periodKey, alasan);
+            });
+        }
 
-                if (!member.periods) member.periods = {};
-                const backupPeriod = member.periods[periodKey] ? { ...member.periods[periodKey] } : null;
+        async function toggleStatusTagihanAdmin(memberId, newStatus, customPeriodKey = null, alasanTolak = '') {
+            if (!isAdminSessionValid()) {
+                openPinModal();
+                return;
+            }
+            const member = dataAnggota.find(m => m.id === memberId);
+            if (!member) return;
 
+            const periodKey = customPeriodKey || getAdminTargetPeriodKey();
+            const shortPeriod = formatPeriodKeyToShort(periodKey);
+            const todayIso = new Date().toISOString().split('T')[0];
+
+            if (!member.periods) member.periods = {};
+            const backupPeriod = member.periods[periodKey] ? { ...member.periods[periodKey] } : null;
+            const backupTransaksi = [...dataTransaksi];
+            const prevStatus = backupPeriod ? (backupPeriod.status || backupPeriod.statusBayar || 'belum') : 'belum';
+
+            if (newStatus === 'lunas') {
+                member.periods[periodKey] = {
+                    ...member.periods[periodKey],
+                    status: 'lunas',
+                    tanggalBayar: todayIso,
+                    alasanTolak: ''
+                };
+
+                if (prevStatus !== 'lunas') {
+                    const ketTagihan = `Iuran Kas ${shortPeriod} - ${member.nama}`;
+                    const alreadyRecorded = dataTransaksi.some(
+                        t => t.tipe === 'pemasukan' && t.keterangan === ketTagihan
+                    );
+                    if (!alreadyRecorded) {
+                        dataTransaksi.unshift({
+                            id: 'tx_' + Date.now(),
+                            tanggal: todayIso,
+                            tipe: 'pemasukan',
+                            kategori: 'Iuran Bulanan',
+                            nominal: parseFloat(member.iuran) || 0,
+                            keterangan: ketTagihan
+                        });
+                    }
+                }
+
+                showToast(`${member.nama} ditandai Lunas (${shortPeriod}) & masuk ke Kas!`, 'success');
+            } else {
                 member.periods[periodKey] = {
                     ...member.periods[periodKey],
                     status: 'belum',
                     tanggalBayar: '',
-                    alasanTolak: alasan
+                    alasanTolak: alasanTolak || ''
                 };
 
-                closeTolakModal();
-                saveLocalCacheAndRender();
-                if (activeRiwayatAnggotaId === memberId) renderRiwayatAnggotaList();
+                const ketTagihan = `Iuran Kas ${shortPeriod} - ${member.nama}`;
+                dataTransaksi = dataTransaksi.filter(
+                    t => !(t.tipe === 'pemasukan' && t.keterangan === ketTagihan)
+                );
 
-                const res = await callAppsScriptPost({
-                    action: 'tolakKonfirmasi',
-                    anggotaId: memberId,
-                    periodKey: periodKey,
-                    alasanTolak: alasan
-                }, {
-                    rollbackFn: () => {
-                        if (backupPeriod) {
-                            member.periods[periodKey] = backupPeriod;
-                        } else {
-                            delete member.periods[periodKey];
-                        }
+                showToast(
+                    alasanTolak
+                        ? `Pengajuan ${member.nama} (${shortPeriod}) ditolak dengan alasan.`
+                        : `Status ${member.nama} (${shortPeriod}) dikembalikan ke Belum Bayar.`,
+                    'info'
+                );
+            }
+
+            saveLocalCacheAndRender();
+            if (activeRiwayatAnggotaId === memberId) renderRiwayatAnggotaList();
+
+            await callAppsScriptPost({
+                action: 'updateStatusTagihan',
+                anggotaId: memberId,
+                periodKey: periodKey,
+                status: newStatus,
+                tanggalBayar: newStatus === 'lunas' ? todayIso : '',
+                alasanTolak: newStatus === 'belum' ? (alasanTolak || '') : ''
+            }, {
+                rollbackFn: () => {
+                    if (backupPeriod) {
+                        member.periods[periodKey] = backupPeriod;
+                    } else {
+                        delete member.periods[periodKey];
                     }
-                });
-
-                if (res && (res.status === 'ok' || res.status === 'success')) {
-                    showToast(`Konfirmasi ${member.nama} ditolak dengan catatan untuk anggota.`, 'info');
+                    dataTransaksi = backupTransaksi;
                 }
             });
         }
 
-        // ================= CRUD TRANSAKSI (ADMIN -> SPREADSHEET) =================
+        function generateWhatsappReminderLink(member, periodKey) {
+            const rawPhone = String(member.noHp || '').replace(/\D/g, '');
+            let waPhone = rawPhone;
+            if (waPhone.startsWith('0')) {
+                waPhone = '62' + waPhone.slice(1);
+            } else if (waPhone.startsWith('8')) {
+                waPhone = '62' + waPhone;
+            }
+
+            const shortPeriod = formatPeriodKeyToShort(periodKey);
+            const norm = normalizeInfoRekening(infoRekening);
+            let rekInfoLines = [];
+            if (norm.bank1 && norm.noRek1) {
+                rekInfoLines.push(`• ${norm.bank1}: ${norm.noRek1} (a.n. ${norm.atasNama1 || '-'})`);
+            }
+            if (norm.bank2 && norm.noRek2) {
+                rekInfoLines.push(`• ${norm.bank2}: ${norm.noRek2} (a.n. ${norm.atasNama2 || '-'})`);
+            }
+
+            const textLines = [
+                `Halo *${member.nama}*,`,
+                `Mengingatkan untuk pembayaran iuran kas periode *${shortPeriod}* sebesar *${formatRupiah(member.iuran)}*.`,
+                ...(rekInfoLines.length > 0 ? ['', 'Rekening tujuan transfer:', ...rekInfoLines] : []),
+                '',
+                'Terima kasih atas partisipasinya.'
+            ];
+
+            const encodedMsg = encodeURIComponent(textLines.join('\n'));
+            return waPhone ? `https://wa.me/${waPhone}?text=${encodedMsg}` : `https://wa.me/?text=${encodedMsg}`;
+        }
+
+        // ================= CRUD TRANSAKSI (ADMIN) =================
         function openModalTambahTransaksi() {
             if (!isAdminSessionValid()) {
                 openPinModal();
                 return;
             }
-            document.getElementById('modalTxTitle').innerText = 'Tambah Transaksi Baru';
+            document.getElementById('modalTxTitle').innerText = 'Tambah Transaksi';
             document.getElementById('txEditId').value = '';
             document.getElementById('txTipe').value = 'pemasukan';
             document.getElementById('txTanggal').value = new Date().toISOString().split('T')[0];
@@ -4854,12 +4960,12 @@
             document.getElementById('transaksiModal').classList.remove('hidden');
         }
 
-        function editTransaksi(id) {
+        function openModalEditTransaksi(txId) {
             if (!isAdminSessionValid()) {
                 openPinModal();
                 return;
             }
-            const tx = dataTransaksi.find(t => t.id === id);
+            const tx = dataTransaksi.find(t => t.id === txId);
             if (!tx) return;
 
             document.getElementById('modalTxTitle').innerText = 'Edit Transaksi';
@@ -4882,16 +4988,24 @@
                 openPinModal();
                 return;
             }
-            await withActionLock('save_transaksi', 'btnSaveTx', async () => {
-                const editId = document.getElementById('txEditId').value;
-                const tipe = document.getElementById('txTipe').value;
-                const tanggal = document.getElementById('txTanggal').value;
-                const kategori = document.getElementById('txKategori').value.trim();
-                const nominal = parseFloat(document.getElementById('txNominal').value) || 0;
-                const keterangan = document.getElementById('txKeterangan').value.trim();
 
+            const editId = document.getElementById('txEditId').value.trim();
+            const tipe = document.getElementById('txTipe').value;
+            const tanggal = document.getElementById('txTanggal').value;
+            const kategori = document.getElementById('txKategori').value.trim();
+            const nominal = parseFloat(document.getElementById('txNominal').value) || 0;
+            const keterangan = document.getElementById('txKeterangan').value.trim();
+
+            if (!tanggal || !kategori || nominal <= 0) {
+                showToast('Lengkapi tanggal, kategori, dan nominal transaksi dengan benar!', 'error');
+                return;
+            }
+
+            await withActionLock('save_transaksi', 'btnSaveTx', async () => {
+                const isEdit = Boolean(editId);
+                const txId = isEdit ? editId : 'tx_' + Date.now();
                 const txObj = {
-                    id: editId || 'tx_' + Date.now(),
+                    id: txId,
                     tanggal,
                     tipe,
                     kategori,
@@ -4899,9 +5013,8 @@
                     keterangan
                 };
 
-                const backupList = dataTransaksi.map(item => ({ ...item }));
-
-                if (editId) {
+                const backupTx = [...dataTransaksi];
+                if (isEdit) {
                     const idx = dataTransaksi.findIndex(t => t.id === editId);
                     if (idx !== -1) dataTransaksi[idx] = txObj;
                 } else {
@@ -4910,50 +5023,46 @@
 
                 closeModalTransaksi();
                 saveLocalCacheAndRender();
+                showToast(isEdit ? 'Transaksi diperbarui!' : 'Transaksi berhasil ditambahkan!', 'success');
 
-                const res = await callAppsScriptPost({
+                await callAppsScriptPost({
                     action: 'saveTransaksi',
+                    isEdit: isEdit,
                     transaksi: txObj
                 }, {
                     rollbackFn: () => {
-                        dataTransaksi = backupList;
+                        dataTransaksi = backupTx;
                     }
                 });
-
-                if (res && (res.status === 'ok' || res.status === 'success')) {
-                    showToast(editId ? 'Transaksi diperbarui di Spreadsheet!' : 'Transaksi ditambahkan ke Spreadsheet!', 'success');
-                }
             });
         }
 
-        async function deleteTransaksi(id) {
+        async function deleteTransaksi(txId) {
             if (!isAdminSessionValid()) {
                 openPinModal();
                 return;
             }
-            if (!confirm('Hapus transaksi ini dari Spreadsheet?')) return;
+            const tx = dataTransaksi.find(t => t.id === txId);
+            if (!tx) return;
 
-            await withActionLock(`del_tx_${id}`, null, async () => {
-                const backupList = dataTransaksi.map(item => ({ ...item }));
-                dataTransaksi = dataTransaksi.filter(t => t.id !== id);
-                saveLocalCacheAndRender();
+            if (!confirm(`Hapus transaksi "${tx.kategori}" sebesar ${formatRupiah(tx.nominal)}?`)) return;
 
-                const res = await callAppsScriptPost({
-                    action: 'deleteTransaksi',
-                    id: id
-                }, {
-                    rollbackFn: () => {
-                        dataTransaksi = backupList;
-                    }
-                });
+            const backupTx = [...dataTransaksi];
+            dataTransaksi = dataTransaksi.filter(t => t.id !== txId);
+            saveLocalCacheAndRender();
+            showToast('Transaksi dihapus.', 'info');
 
-                if (res && (res.status === 'ok' || res.status === 'success')) {
-                    showToast('Transaksi berhasil dihapus dari Spreadsheet.', 'info');
+            await callAppsScriptPost({
+                action: 'deleteTransaksi',
+                id: txId
+            }, {
+                rollbackFn: () => {
+                    dataTransaksi = backupTx;
                 }
             });
         }
 
-        // ================= CRUD ANGGOTA & KONFIRMASI TAGIHAN (ADMIN -> SPREADSHEET) =================
+        // ================= CRUD ANGGOTA (ADMIN) =================
         function openModalTambahAnggota() {
             if (!isAdminSessionValid()) {
                 openPinModal();
@@ -4968,12 +5077,12 @@
             document.getElementById('anggotaModal').classList.remove('hidden');
         }
 
-        function editAnggota(id) {
+        function openModalEditAnggota(memberId) {
             if (!isAdminSessionValid()) {
                 openPinModal();
                 return;
             }
-            const member = dataAnggota.find(m => m.id === id);
+            const member = dataAnggota.find(m => m.id === memberId);
             if (!member) return;
 
             document.getElementById('modalAnggotaTitle').innerText = 'Edit Data Anggota';
@@ -4995,27 +5104,41 @@
                 openPinModal();
                 return;
             }
+
+            const editId = document.getElementById('anggotaEditId').value.trim();
+            const nama = document.getElementById('anggotaNama').value.trim();
+            const noHp = document.getElementById('anggotaHp').value.trim();
+            const iuran = parseFloat(document.getElementById('anggotaIuran').value) || 0;
+            const tanggalDaftar = document.getElementById('anggotaTanggal').value;
+
+            if (!nama || iuran < 0 || !tanggalDaftar) {
+                showToast('Harap isi nama, nominal iuran, dan tanggal daftar dengan benar!', 'error');
+                return;
+            }
+
             await withActionLock('save_anggota', 'btnSaveAnggota', async () => {
-                const editId = document.getElementById('anggotaEditId').value;
-                const nama = document.getElementById('anggotaNama').value.trim();
-                const noHp = document.getElementById('anggotaHp').value.trim();
-                const iuran = parseFloat(document.getElementById('anggotaIuran').value) || 0;
-                const tanggalDaftar = document.getElementById('anggotaTanggal').value;
+                const isEdit = Boolean(editId);
+                const backupAnggota = JSON.parse(JSON.stringify(dataAnggota));
 
                 let targetMember;
-                const backupList = JSON.parse(JSON.stringify(dataAnggota));
-
-                if (editId) {
+                if (isEdit) {
                     const idx = dataAnggota.findIndex(m => m.id === editId);
-                    if (idx !== -1) {
-                        dataAnggota[idx] = { ...dataAnggota[idx], nama, noHp, iuran, tanggalDaftar };
-                        targetMember = dataAnggota[idx];
-                    }
-                } else {
+                    if (idx === -1) return;
                     targetMember = {
-                        id: 'ang_' + Date.now(),
+                        ...dataAnggota[idx],
                         nama,
                         noHp,
+                        noHpMasked: getDisplayPhoneNumber({ noHp }),
+                        iuran,
+                        tanggalDaftar
+                    };
+                    dataAnggota[idx] = targetMember;
+                } else {
+                    targetMember = {
+                        id: 'mbr_' + Date.now(),
+                        nama,
+                        noHp,
+                        noHpMasked: getDisplayPhoneNumber({ noHp }),
                         iuran,
                         tanggalDaftar,
                         periods: {}
@@ -5025,187 +5148,76 @@
 
                 closeModalAnggota();
                 saveLocalCacheAndRender();
+                showToast(isEdit ? 'Data anggota diperbarui!' : 'Anggota baru berhasil ditambahkan!', 'success');
 
-                const res = await callAppsScriptPost({
+                await callAppsScriptPost({
                     action: 'saveAnggota',
+                    isEdit: isEdit,
                     anggota: targetMember
                 }, {
                     rollbackFn: () => {
-                        dataAnggota = backupList;
+                        dataAnggota = backupAnggota;
                     }
                 });
-
-                if (res && (res.status === 'ok' || res.status === 'success')) {
-                    showToast(editId ? 'Data anggota diperbarui di Spreadsheet!' : 'Anggota baru disimpan ke Spreadsheet!', 'success');
-                }
             });
         }
 
-        async function deleteAnggota(id) {
+        async function deleteAnggota(memberId) {
             if (!isAdminSessionValid()) {
                 openPinModal();
                 return;
             }
-            if (!confirm('Hapus anggota ini dari daftar & Spreadsheet?')) return;
+            const member = dataAnggota.find(m => m.id === memberId);
+            if (!member) return;
 
-            await withActionLock(`del_ang_${id}`, null, async () => {
-                const backupList = JSON.parse(JSON.stringify(dataAnggota));
-                dataAnggota = dataAnggota.filter(m => m.id !== id);
-                saveLocalCacheAndRender();
+            if (!confirm(`Hapus anggota "${member.nama}" beserta seluruh data tagihannya?`)) return;
 
-                const res = await callAppsScriptPost({
-                    action: 'deleteAnggota',
-                    id: id
-                }, {
-                    rollbackFn: () => {
-                        dataAnggota = backupList;
-                    }
-                });
+            const backupAnggota = JSON.parse(JSON.stringify(dataAnggota));
+            dataAnggota = dataAnggota.filter(m => m.id !== memberId);
+            saveLocalCacheAndRender();
+            showToast(`Anggota ${member.nama} dihapus.`, 'info');
 
-                if (res && (res.status === 'ok' || res.status === 'success')) {
-                    showToast('Anggota berhasil dihapus.', 'info');
+            await callAppsScriptPost({
+                action: 'deleteAnggota',
+                id: memberId
+            }, {
+                rollbackFn: () => {
+                    dataAnggota = backupAnggota;
                 }
             });
         }
 
-        async function konfirmasiLunasAdmin(memberId, periodKey) {
-            if (!isAdminSessionValid()) {
-                openPinModal();
-                return;
-            }
-            await withActionLock(`lunas_${memberId}_${periodKey}`, null, async () => {
-                const member = dataAnggota.find(m => m.id === memberId);
-                if (!member) return;
-
-                const shortPeriod = formatPeriodKeyToShort(periodKey);
-                const todayIso = new Date().toISOString().split('T')[0];
-
-                if (!member.periods) member.periods = {};
-                const backupPeriod = member.periods[periodKey] ? { ...member.periods[periodKey] } : null;
-                const backupTx = dataTransaksi.map(t => ({ ...t }));
-
-                member.periods[periodKey] = {
-                    ...member.periods[periodKey],
-                    status: 'lunas',
-                    tanggalBayar: todayIso,
-                    alasanTolak: ''
-                };
-
-                const autoTx = {
-                    id: 'tx_auto_' + memberId + '_' + periodKey,
-                    tanggal: todayIso,
-                    tipe: 'pemasukan',
-                    kategori: 'Iuran Anggota',
-                    nominal: member.iuran,
-                    keterangan: `Iuran ${member.nama} (${shortPeriod})`
-                };
-
-                if (!dataTransaksi.some(t => t.id === autoTx.id)) {
-                    dataTransaksi.unshift(autoTx);
-                }
-
-                saveLocalCacheAndRender();
-                if (activeRiwayatAnggotaId === memberId) renderRiwayatAnggotaList();
-
-                const res = await callAppsScriptPost({
-                    action: 'konfirmasiLunas',
-                    anggotaId: memberId,
-                    periodKey: periodKey,
-                    tanggalBayar: todayIso,
-                    autoTransaksi: autoTx
-                }, {
-                    rollbackFn: () => {
-                        if (backupPeriod) {
-                            member.periods[periodKey] = backupPeriod;
-                        } else {
-                            delete member.periods[periodKey];
-                        }
-                        dataTransaksi = backupTx;
-                    }
-                });
-
-                if (res && (res.status === 'ok' || res.status === 'success')) {
-                    showToast(`Pembayaran ${member.nama} (${shortPeriod}) dikonfirmasi Lunas!`, 'success');
-                }
-            });
-        }
-
-        async function toggleStatusTagihan(memberId, customPeriodKey = null) {
-            if (!isAdminSessionValid()) {
-                openPinModal();
-                return;
-            }
-            const periodKey = customPeriodKey || getAdminTargetPeriodKey();
-
-            await withActionLock(`toggle_tagihan_${memberId}_${periodKey}`, null, async () => {
-                const member = dataAnggota.find(m => m.id === memberId);
-                if (!member) return;
-
-                const shortPeriod = formatPeriodKeyToShort(periodKey);
-                const todayIso = new Date().toISOString().split('T')[0];
-
-                if (!member.periods) member.periods = {};
-                const current = member.periods[periodKey] || { status: 'belum' };
-                const currentStatus = current.status || current.statusBayar || 'belum';
-                const backupPeriod = { ...current };
-                const backupTx = dataTransaksi.map(t => ({ ...t }));
-
-                const autoTxId = 'tx_auto_' + memberId + '_' + periodKey;
-
-                if (currentStatus === 'lunas') {
-                    member.periods[periodKey] = { ...current, status: 'belum', tanggalBayar: '', alasanTolak: '' };
-                    dataTransaksi = dataTransaksi.filter(t => t.id !== autoTxId);
-                    saveLocalCacheAndRender();
-                    if (activeRiwayatAnggotaId === memberId) renderRiwayatAnggotaList();
-
-                    const res = await callAppsScriptPost({
-                        action: 'batalkanLunas',
-                        anggotaId: memberId,
-                        periodKey: periodKey,
-                        autoTxId: autoTxId
-                    }, {
-                        rollbackFn: () => {
-                            member.periods[periodKey] = backupPeriod;
-                            dataTransaksi = backupTx;
-                        }
-                    });
-
-                    if (res && (res.status === 'ok' || res.status === 'success')) {
-                        showToast(`Status tagihan ${member.nama} (${shortPeriod}) diubah ke Belum Bayar.`, 'info');
-                    }
-                } else {
-                    await konfirmasiLunasAdmin(memberId, periodKey);
-                }
-            });
-        }
-
-        // ================= KAS AWAL & INFO REKENING (2 REKENING -> SPREADSHEET) =================
+        // ================= SALDO KAS AWAL & KELOLA 2 REKENING (ADMIN) =================
         async function handleSaveKasAwal(e) {
             e.preventDefault();
             if (!isAdminSessionValid()) {
                 openPinModal();
                 return;
             }
-            await withActionLock('save_kas_awal', 'btnSimpanKasAwal', async () => {
-                const val = parseFloat(document.getElementById('inputKasAwal').value) || 0;
-                const backupKasAwal = kasAwal;
-                kasAwal = val;
-                saveLocalCacheAndRender();
-                syncAdminKasAwalDisplay();
 
-                const res = await callAppsScriptPost({
+            const newVal = parseFloat(document.getElementById('inputKasAwal').value) || 0;
+            if (newVal < 0) {
+                showToast('Saldo kas awal tidak boleh bernilai negatif!', 'error');
+                return;
+            }
+
+            await withActionLock('save_kas_awal', 'btnSimpanKasAwal', async () => {
+                const prevKasAwal = kasAwal;
+                kasAwal = newVal;
+                syncAdminKasAwalDisplay();
+                saveLocalCacheAndRender();
+                showToast('Saldo kas awal disimpan ke Spreadsheet!', 'success');
+
+                await callAppsScriptPost({
                     action: 'saveSaldoKas',
-                    kasAwal: val
+                    saldoAwal: newVal,
+                    kasAwal: newVal
                 }, {
                     rollbackFn: () => {
-                        kasAwal = backupKasAwal;
+                        kasAwal = prevKasAwal;
                         syncAdminKasAwalDisplay();
                     }
                 });
-
-                if (res && (res.status === 'ok' || res.status === 'success')) {
-                    showToast('Saldo Kas Awal disimpan ke Spreadsheet (tidak mempengaruhi Total Kas Beranda).', 'success');
-                }
             });
         }
 
@@ -5215,19 +5227,25 @@
                 openPinModal();
                 return;
             }
+
+            const bank1 = document.getElementById('inputNamaBank1').value.trim();
+            const noRek1 = document.getElementById('inputNoRek1').value.trim();
+            const atasNama1 = document.getElementById('inputAtasNama1').value.trim();
+
+            const bank2 = document.getElementById('inputNamaBank2').value.trim();
+            const noRek2 = document.getElementById('inputNoRek2').value.trim();
+            const atasNama2 = document.getElementById('inputAtasNama2').value.trim();
+
+            const waBendahara = document.getElementById('inputWaBendahara').value.trim();
+
+            if (!bank1 || !noRek1 || !atasNama1) {
+                showToast('Rekening 1 (Bank, No. Rekening, dan Atas Nama) wajib diisi!', 'error');
+                return;
+            }
+
             await withActionLock('save_rekening', 'btnSimpanRekening', async () => {
-                const bank1 = document.getElementById('inputNamaBank1').value.trim();
-                const noRek1 = document.getElementById('inputNoRek1').value.trim();
-                const atasNama1 = document.getElementById('inputAtasNama1').value.trim();
-
-                const bank2 = document.getElementById('inputNamaBank2').value.trim();
-                const noRek2 = document.getElementById('inputNoRek2').value.trim();
-                const atasNama2 = document.getElementById('inputAtasNama2').value.trim();
-
-                const waBendahara = document.getElementById('inputWaBendahara').value.trim();
-
-                const backupRek = normalizeInfoRekening(infoRekening);
-                infoRekening = normalizeInfoRekening({
+                const backupRek = { ...infoRekening };
+                const updatedRek = normalizeInfoRekening({
                     bank: bank1,
                     noRek: noRek1,
                     atasNama: atasNama1,
@@ -5240,13 +5258,15 @@
                     waBendahara
                 });
 
+                infoRekening = updatedRek;
                 syncAdminRekPreview();
                 saveLocalCacheAndRender();
+                showToast('Informasi rekening tujuan disimpan ke Spreadsheet!', 'success');
 
-                const res = await callAppsScriptPost({
+                await callAppsScriptPost({
                     action: 'saveMetodePembayaran',
-                    rekening: infoRekening,
-                    metodePembayaran: infoRekening
+                    rekening: updatedRek,
+                    metodePembayaran: updatedRek
                 }, {
                     rollbackFn: () => {
                         infoRekening = backupRek;
@@ -5254,628 +5274,207 @@
                         syncAdminRekPreview();
                     }
                 });
-
-                if (res && (res.status === 'ok' || res.status === 'success')) {
-                    showToast('Info Rekening (1 & 2) berhasil disimpan ke Spreadsheet!', 'success');
-                }
             });
         }
 
-        function syncAdminRekPreview() {
+        function editInfoRekening(slotIndex) {
+            if (!isAdminSessionValid()) {
+                openPinModal();
+                return;
+            }
+            const card = document.getElementById('formRekeningCard');
+            if (card) {
+                card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                card.classList.add('ring-2', 'ring-brand-500');
+                setTimeout(() => card.classList.remove('ring-2', 'ring-brand-500'), 1400);
+            }
+            const targetInput = document.getElementById(slotIndex === 2 ? 'inputNamaBank2' : 'inputNamaBank1');
+            if (targetInput) {
+                setTimeout(() => targetInput.focus(), 200);
+            }
+        }
+
+        async function hapusInfoRekening(slotIndex) {
+            if (!isAdminSessionValid()) {
+                openPinModal();
+                return;
+            }
+            if (!confirm(`Kosongkan data Rekening ${slotIndex}?`)) return;
+
+            const backupRek = { ...infoRekening };
             const norm = normalizeInfoRekening(infoRekening);
 
-            const b1 = document.getElementById('inputNamaBank1')?.value.trim() || norm.bank1 || '-';
-            const r1 = document.getElementById('inputNoRek1')?.value.trim() || norm.noRek1 || '-';
-            const a1 = document.getElementById('inputAtasNama1')?.value.trim() || norm.atasNama1 || '-';
-
-            const b2 = document.getElementById('inputNamaBank2')?.value.trim() || norm.bank2 || '-';
-            const r2 = document.getElementById('inputNoRek2')?.value.trim() || norm.noRek2 || '-';
-            const a2 = document.getElementById('inputAtasNama2')?.value.trim() || norm.atasNama2 || '-';
-
-            const pBank1 = document.getElementById('adminPreviewBank1');
-            const pNoRek1 = document.getElementById('adminPreviewNoRek1');
-            const pAtasNama1 = document.getElementById('adminPreviewAtasNama1');
-            if (pBank1) pBank1.innerText = b1;
-            if (pNoRek1) pNoRek1.innerText = r1;
-            if (pAtasNama1) pAtasNama1.innerText = a1 === '-' ? 'a.n. -' : `a.n. ${a1}`;
-
-            const pBank2 = document.getElementById('adminPreviewBank2');
-            const pNoRek2 = document.getElementById('adminPreviewNoRek2');
-            const pAtasNama2 = document.getElementById('adminPreviewAtasNama2');
-            if (pBank2) pBank2.innerText = b2;
-            if (pNoRek2) pNoRek2.innerText = r2;
-            if (pAtasNama2) pAtasNama2.innerText = a2 === '-' ? 'a.n. -' : `a.n. ${a2}`;
-        }
-
-        function editInfoRekening(accountIndex = 1) {
-            if (!isAdminSessionValid()) {
-                openPinModal();
-                return;
+            if (slotIndex === 1) {
+                norm.bank = '';
+                norm.noRek = '';
+                norm.atasNama = '';
+                norm.bank1 = '';
+                norm.noRek1 = '';
+                norm.atasNama1 = '';
+            } else {
+                norm.bank2 = '';
+                norm.noRek2 = '';
+                norm.atasNama2 = '';
             }
-            const formCard = document.getElementById('formRekeningCard');
-            const bankInput = document.getElementById(accountIndex === 2 ? 'inputNamaBank2' : 'inputNamaBank1');
-            if (formCard) {
-                formCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                formCard.classList.add('ring-2', 'ring-brand-500');
-                setTimeout(() => formCard.classList.remove('ring-2', 'ring-brand-500'), 1800);
-            }
-            if (bankInput) {
-                setTimeout(() => {
-                    bankInput.focus();
-                    bankInput.select();
-                }, 250);
-            }
-            showToast(`Silakan ubah data Rekening ${accountIndex} lalu klik Simpan.`, 'info');
-        }
 
-        async function hapusInfoRekening(accountIndex = 1) {
-            if (!isAdminSessionValid()) {
-                openPinModal();
-                return;
-            }
-            if (!confirm(`Hapus info Rekening ${accountIndex} dari Spreadsheet?`)) return;
+            infoRekening = norm;
+            populateAdminRekeningForm();
+            syncAdminRekPreview();
+            saveLocalCacheAndRender();
+            showToast(`Data Rekening ${slotIndex} dihapus.`, 'info');
 
-            await withActionLock(`del_rekening_${accountIndex}`, null, async () => {
-                const backupRek = normalizeInfoRekening(infoRekening);
-                const nextRek = { ...backupRek };
-
-                if (accountIndex === 1) {
-                    nextRek.bank = '';
-                    nextRek.noRek = '';
-                    nextRek.atasNama = '';
-                    nextRek.bank1 = '';
-                    nextRek.noRek1 = '';
-                    nextRek.atasNama1 = '';
-                } else {
-                    nextRek.bank2 = '';
-                    nextRek.noRek2 = '';
-                    nextRek.atasNama2 = '';
-                }
-
-                infoRekening = normalizeInfoRekening(nextRek);
-                populateAdminRekeningForm();
-                syncAdminRekPreview();
-                saveLocalCacheAndRender();
-
-                const isBothEmpty = !infoRekening.bank1 && !infoRekening.noRek1 && !infoRekening.bank2 && !infoRekening.noRek2;
-                const payload = isBothEmpty
-                    ? { action: 'deleteMetodePembayaran' }
-                    : { action: 'saveMetodePembayaran', rekening: infoRekening, metodePembayaran: infoRekening };
-
-                const res = await callAppsScriptPost(payload, {
-                    rollbackFn: () => {
-                        infoRekening = backupRek;
-                        populateAdminRekeningForm();
-                        syncAdminRekPreview();
-                    }
-                });
-
-                if (res && (res.status === 'ok' || res.status === 'success')) {
-                    showToast(`Info Rekening ${accountIndex} berhasil dihapus.`, 'info');
+            await callAppsScriptPost({
+                action: 'saveMetodePembayaran',
+                rekening: norm,
+                metodePembayaran: norm
+            }, {
+                rollbackFn: () => {
+                    infoRekening = backupRek;
+                    populateAdminRekeningForm();
+                    syncAdminRekPreview();
                 }
             });
         }
 
-        // ================= EXCEL EXPORT (TRANSAKSI & TAGIHAN ANGGOTA SEMUA PERIODE) =================
-        function buildExcelStyleHelpers() {
-            const borderThin = {
-                top: { style: 'thin', color: { rgb: 'CBD5E1' } },
-                bottom: { style: 'thin', color: { rgb: 'CBD5E1' } },
-                left: { style: 'thin', color: { rgb: 'CBD5E1' } },
-                right: { style: 'thin', color: { rgb: 'CBD5E1' } }
-            };
-            return {
-                titleStyle: {
-                    font: { name: 'Calibri', sz: 14, bold: true, color: { rgb: '1E3A8A' } },
-                    alignment: { vertical: 'center', horizontal: 'left' }
-                },
-                subTitleStyle: {
-                    font: { name: 'Calibri', sz: 10, italic: true, color: { rgb: '475569' } },
-                    alignment: { vertical: 'center', horizontal: 'left' }
-                },
-                headerStyle: {
-                    font: { name: 'Calibri', sz: 11, bold: true, color: { rgb: 'FFFFFF' } },
-                    fill: { fgColor: { rgb: '1D4ED8' } },
-                    alignment: { vertical: 'center', horizontal: 'center', wrapText: true },
-                    border: borderThin
-                },
-                summaryLabelStyle: {
-                    font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: '334155' } },
-                    fill: { fgColor: { rgb: 'F1F5F9' } },
-                    border: borderThin,
-                    alignment: { vertical: 'center', horizontal: 'left' }
-                },
-                summaryValueStyle: {
-                    font: { name: 'Calibri', sz: 11, bold: true, color: { rgb: '0F172A' } },
-                    fill: { fgColor: { rgb: 'EFF6FF' } },
-                    border: borderThin,
-                    numFmt: '#,##0',
-                    alignment: { vertical: 'center', horizontal: 'right' }
-                },
-                dataTextStyle: (isZebra = false, align = 'left', bold = false, rgbColor = '1E293B') => ({
-                    font: { name: 'Calibri', sz: 10, bold: bold, color: { rgb: rgbColor } },
-                    fill: { fgColor: { rgb: isZebra ? 'F8FAFC' : 'FFFFFF' } },
-                    border: borderThin,
-                    alignment: { vertical: 'center', horizontal: align }
-                }),
-                dataNumStyle: (isZebra = false, bold = false, rgbColor = '0F172A') => ({
-                    font: { name: 'Calibri', sz: 10, bold: bold, color: { rgb: rgbColor } },
-                    fill: { fgColor: { rgb: isZebra ? 'F8FAFC' : 'FFFFFF' } },
-                    border: borderThin,
-                    numFmt: '#,##0',
-                    alignment: { vertical: 'center', horizontal: 'right' }
-                }),
-                totalRowLabelStyle: {
-                    font: { name: 'Calibri', sz: 11, bold: true, color: { rgb: '0F172A' } },
-                    fill: { fgColor: { rgb: 'E2E8F0' } },
-                    border: borderThin,
-                    alignment: { vertical: 'center', horizontal: 'right' }
-                },
-                totalRowNumStyle: {
-                    font: { name: 'Calibri', sz: 11, bold: true, color: { rgb: '1D4ED8' } },
-                    fill: { fgColor: { rgb: 'DBEAFE' } },
-                    border: borderThin,
-                    numFmt: '#,##0',
-                    alignment: { vertical: 'center', horizontal: 'right' }
-                }
-            };
-        }
-
+        // ================= EKSPOR LAPORAN EXCEL (.XLSX) =================
         function exportTransaksiExcel() {
-            if (!isAdminSessionValid()) {
-                openPinModal();
-                return;
-            }
             if (typeof XLSX === 'undefined') {
-                showToast('Library Excel belum siap, coba beberapa detik lagi.', 'error');
+                showToast('Library Excel belum siap. Periksa koneksi internet Anda.', 'error');
                 return;
             }
 
-            const styles = buildExcelStyleHelpers();
-            const wb = XLSX.utils.book_new();
             const sortedTx = sortTransaksiTerbaru(dataTransaksi);
+            const rows = sortedTx.map((tx, idx) => ({
+                'No': idx + 1,
+                'Tanggal': tx.tanggal || '-',
+                'Tipe': tx.tipe === 'pemasukan' ? 'Pemasukan' : 'Pengeluaran',
+                'Kategori': tx.kategori || '-',
+                'Keterangan': tx.keterangan || '-',
+                'Nominal (Rp)': Number(tx.nominal) || 0
+            }));
 
-            const totalMasuk = sortedTx.filter(t => t.tipe === 'pemasukan').reduce((s, t) => s + (Number(t.nominal) || 0), 0);
-            const totalKeluar = sortedTx.filter(t => t.tipe === 'pengeluaran').reduce((s, t) => s + (Number(t.nominal) || 0), 0);
-            const saldoAkhir = totalMasuk - totalKeluar;
-            const exportTimestamp = new Date().toLocaleString('id-ID');
+            const ws = XLSX.utils.json_to_sheet(rows.length > 0 ? rows : [{ 'Info': 'Belum ada data transaksi' }]);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Riwayat Transaksi');
 
-            const aoa = [
-                ['LAPORAN TRANSAKSI BUKU KAS MODERN'],
-                [`Dicetak pada: ${exportTimestamp} | Total Transaksi: ${sortedTx.length} catatan`],
-                [],
-                ['RINGKASAN ARUS KAS', '', '', ''],
-                ['Total Pemasukan', totalMasuk, 'Saldo Kas Awal (Catatan Admin)', Number(kasAwal) || 0],
-                ['Total Pengeluaran', totalKeluar, 'Total Kas Saat Ini (Masuk - Keluar)', saldoAkhir],
-                [],
-                ['No', 'ID Transaksi', 'Tanggal', 'Tipe', 'Kategori', 'Keterangan / Catatan', 'Pemasukan (Rp)', 'Pengeluaran (Rp)']
-            ];
-
-            sortedTx.forEach((tx, idx) => {
-                const isMasuk = tx.tipe === 'pemasukan';
-                aoa.push([
-                    idx + 1,
-                    tx.id || '-',
-                    tx.tanggal || '-',
-                    isMasuk ? 'Pemasukan' : 'Pengeluaran',
-                    tx.kategori || '-',
-                    tx.keterangan || '-',
-                    isMasuk ? (Number(tx.nominal) || 0) : 0,
-                    !isMasuk ? (Number(tx.nominal) || 0) : 0
-                ]);
-            });
-
-            const totalRowIdx = aoa.length;
-            aoa.push(['', '', '', '', '', 'TOTAL KESELURUHAN', totalMasuk, totalKeluar]);
-
-            const ws = XLSX.utils.aoa_to_sheet(aoa);
-            ws['!merges'] = [
-                { s: { r: 0, c: 0 }, e: { r: 0, c: 7 } },
-                { s: { r: 1, c: 0 }, e: { r: 1, c: 7 } },
-                { s: { r: 3, c: 0 }, e: { r: 3, c: 3 } }
-            ];
-            ws['!cols'] = [
-                { wch: 6 },
-                { wch: 24 },
-                { wch: 14 },
-                { wch: 15 },
-                { wch: 22 },
-                { wch: 38 },
-                { wch: 18 },
-                { wch: 18 }
-            ];
-
-            if (ws['A1']) ws['A1'].s = styles.titleStyle;
-            if (ws['A2']) ws['A2'].s = styles.subTitleStyle;
-            if (ws['A4']) ws['A4'].s = styles.headerStyle;
-
-            ['A5', 'C5', 'A6', 'C6'].forEach(cell => { if (ws[cell]) ws[cell].s = styles.summaryLabelStyle; });
-            ['B5', 'D5', 'B6', 'D6'].forEach(cell => { if (ws[cell]) ws[cell].s = styles.summaryValueStyle; });
-
-            for (let c = 0; c <= 7; c++) {
-                const ref = XLSX.utils.encode_cell({ r: 7, c });
-                if (ws[ref]) ws[ref].s = styles.headerStyle;
-            }
-
-            for (let r = 8; r < totalRowIdx; r++) {
-                const isZebra = (r % 2 === 1);
-                const txItem = sortedTx[r - 8];
-                const isMasuk = txItem && txItem.tipe === 'pemasukan';
-                const colsAlign = ['center', 'left', 'center', 'center', 'left', 'left'];
-                for (let c = 0; c <= 5; c++) {
-                    const ref = XLSX.utils.encode_cell({ r, c });
-                    if (ws[ref]) {
-                        const color = c === 3 ? (isMasuk ? '047857' : 'BE123C') : '1E293B';
-                        ws[ref].s = styles.dataTextStyle(isZebra, colsAlign[c], c === 3, color);
-                    }
-                }
-                const refMasuk = XLSX.utils.encode_cell({ r, c: 6 });
-                const refKeluar = XLSX.utils.encode_cell({ r, c: 7 });
-                if (ws[refMasuk]) ws[refMasuk].s = styles.dataNumStyle(isZebra, isMasuk, isMasuk ? '047857' : '94A3B8');
-                if (ws[refKeluar]) ws[refKeluar].s = styles.dataNumStyle(isZebra, !isMasuk, !isMasuk ? 'BE123C' : '94A3B8');
-            }
-
-            for (let c = 0; c <= 5; c++) {
-                const ref = XLSX.utils.encode_cell({ r: totalRowIdx, c });
-                if (ws[ref]) ws[ref].s = styles.totalRowLabelStyle;
-            }
-            [6, 7].forEach(c => {
-                const ref = XLSX.utils.encode_cell({ r: totalRowIdx, c });
-                if (ws[ref]) ws[ref].s = styles.totalRowNumStyle;
-            });
-
-            ws['!autofilter'] = { ref: `A8:H${totalRowIdx}` };
-            ws['!freeze'] = { xSplit: 0, ySplit: 8 };
-
-            XLSX.utils.book_append_sheet(wb, ws, 'Laporan Transaksi');
-            const dateStr = new Date().toISOString().split('T')[0];
-            XLSX.writeFile(wb, `Laporan_Transaksi_Buku_Kas_${dateStr}.xlsx`);
-            showToast('File Excel laporan transaksi berhasil diunduh!', 'success');
+            const todayStr = new Date().toISOString().split('T')[0];
+            XLSX.writeFile(wb, `Laporan_Transaksi_Buku_Kas_${todayStr}.xlsx`);
+            showToast('File Excel Riwayat Transaksi berhasil diunduh!', 'success');
         }
 
         function exportAnggotaTagihanExcel() {
-            if (!isAdminSessionValid()) {
-                openPinModal();
-                return;
-            }
             if (typeof XLSX === 'undefined') {
-                showToast('Library Excel belum siap, coba beberapa detik lagi.', 'error');
+                showToast('Library Excel belum siap. Periksa koneksi internet Anda.', 'error');
                 return;
             }
 
-            const styles = buildExcelStyleHelpers();
             const wb = XLSX.utils.book_new();
-            const exportTimestamp = new Date().toLocaleString('id-ID');
 
-            // Kumpulkan seluruh periodKey yang pernah ada (di dataAnggota, dataTransaksi, dan bulan berjalan)
+            // Sheet 1: Rekap Tagihan Anggota per Periode
             const periodSet = new Set([getCurrentPeriodKey()]);
             dataAnggota.forEach(m => {
-                if (m.periods && typeof m.periods === 'object') {
-                    Object.keys(m.periods).forEach(pk => {
-                        if (/^\d{4}-\d{2}$/.test(pk)) periodSet.add(pk);
-                    });
-                }
+                generateMemberPeriodKeys(m).forEach(pk => periodSet.add(pk));
             });
-            dataTransaksi.forEach(tx => {
-                if (tx.tanggal && /^\d{4}-\d{2}/.test(tx.tanggal)) {
-                    periodSet.add(tx.tanggal.slice(0, 7));
-                }
-            });
+            const sortedPeriods = Array.from(periodSet).sort((a, b) => a.localeCompare(b));
 
-            const allPeriods = Array.from(periodSet).sort((a, b) => a.localeCompare(b));
-            const sortedMembers = [...dataAnggota].sort((a, b) => (a.nama || '').localeCompare(b.nama || '', 'id'));
+            const memberRows = dataAnggota.map((m, idx) => {
+                const row = {
+                    'No': idx + 1,
+                    'Nama Anggota': m.nama,
+                    'No. HP / WA': m.noHp || m.noHpMasked || '-',
+                    'Iuran Bulanan (Rp)': Number(m.iuran) || 0,
+                    'Tanggal Daftar': m.tanggalDaftar || '-'
+                };
 
-            // ==================== SHEET 1: REKAP TAGIHAN ANGGOTA SEMUA PERIODE ====================
-            const aoaRekap = [
-                ['LAPORAN REKAPITULASI TAGIHAN & STATUS IURAN ANGGOTA (SEMUA PERIODE)'],
-                [`Dicetak pada: ${exportTimestamp} | Total Anggota: ${sortedMembers.length} orang | Cakupan Periode: ${allPeriods.map(formatPeriodKeyToShort).join(', ')}`],
-                [],
-                ['No', 'Nama Anggota', 'No. WhatsApp / HP', 'Tgl Terdaftar', 'Iuran / Bulan (Rp)', 'Jml Bulan Lunas', 'Jml Menunggu', 'Jml Belum Bayar', 'Total Sudah Dibayar (Rp)', 'Total Tunggakan (Rp)']
-            ];
-
-            let grandTotalDibayar = 0;
-            let grandTotalTunggakan = 0;
-
-            sortedMembers.forEach((m, idx) => {
-                const memberPeriods = generateMemberPeriodKeys(m);
-                const effectiveKeys = Array.from(new Set([...memberPeriods, ...allPeriods]))
-                    .filter(pk => !(m.tanggalDaftar && m.tanggalDaftar.slice(0, 7) > pk))
-                    .sort();
-
-                let cLunas = 0;
-                let cPending = 0;
-                let cBelum = 0;
-
-                effectiveKeys.forEach(pk => {
+                let totalLunasMember = 0;
+                sortedPeriods.forEach(pk => {
                     const pData = (m.periods && m.periods[pk]) ? m.periods[pk] : {};
                     const st = pData.status || pData.statusBayar || 'belum';
-                    if (st === 'lunas') cLunas++;
-                    else if (st === 'pending') cPending++;
-                    else cBelum++;
-                });
-
-                const iuranNom = Number(m.iuran) || 0;
-                const totalDibayar = cLunas * iuranNom;
-                const totalTunggakan = (cBelum + cPending) * iuranNom;
-                grandTotalDibayar += totalDibayar;
-                grandTotalTunggakan += totalTunggakan;
-
-                aoaRekap.push([
-                    idx + 1,
-                    m.nama || '-',
-                    m.noHp || m.noHpMasked || '-',
-                    m.tanggalDaftar || '-',
-                    iuranNom,
-                    cLunas,
-                    cPending,
-                    cBelum,
-                    totalDibayar,
-                    totalTunggakan
-                ]);
-            });
-
-            const rekapTotalRowIdx = aoaRekap.length;
-            aoaRekap.push(['', '', '', '', '', '', '', 'TOTAL KESELURUHAN', grandTotalDibayar, grandTotalTunggakan]);
-
-            const wsRekap = XLSX.utils.aoa_to_sheet(aoaRekap);
-            wsRekap['!merges'] = [
-                { s: { r: 0, c: 0 }, e: { r: 0, c: 9 } },
-                { s: { r: 1, c: 0 }, e: { r: 1, c: 9 } }
-            ];
-            wsRekap['!cols'] = [
-                { wch: 6 },
-                { wch: 24 },
-                { wch: 18 },
-                { wch: 14 },
-                { wch: 18 },
-                { wch: 16 },
-                { wch: 15 },
-                { wch: 16 },
-                { wch: 22 },
-                { wch: 22 }
-            ];
-
-            if (wsRekap['A1']) wsRekap['A1'].s = styles.titleStyle;
-            if (wsRekap['A2']) wsRekap['A2'].s = styles.subTitleStyle;
-            for (let c = 0; c <= 9; c++) {
-                const ref = XLSX.utils.encode_cell({ r: 3, c });
-                if (wsRekap[ref]) wsRekap[ref].s = styles.headerStyle;
-            }
-            for (let r = 4; r < rekapTotalRowIdx; r++) {
-                const isZebra = (r % 2 === 1);
-                const alignMap = ['center', 'left', 'left', 'center'];
-                for (let c = 0; c <= 3; c++) {
-                    const ref = XLSX.utils.encode_cell({ r, c });
-                    if (wsRekap[ref]) wsRekap[ref].s = styles.dataTextStyle(isZebra, alignMap[c], c === 1);
-                }
-                for (let c = 4; c <= 9; c++) {
-                    const ref = XLSX.utils.encode_cell({ r, c });
-                    if (wsRekap[ref]) {
-                        const color = c === 8 ? '047857' : (c === 9 ? 'BE123C' : '0F172A');
-                        wsRekap[ref].s = styles.dataNumStyle(isZebra, c >= 8, color);
-                    }
-                }
-            }
-            for (let c = 0; c <= 7; c++) {
-                const ref = XLSX.utils.encode_cell({ r: rekapTotalRowIdx, c });
-                if (wsRekap[ref]) wsRekap[ref].s = styles.totalRowLabelStyle;
-            }
-            [8, 9].forEach(c => {
-                const ref = XLSX.utils.encode_cell({ r: rekapTotalRowIdx, c });
-                if (wsRekap[ref]) wsRekap[ref].s = styles.totalRowNumStyle;
-            });
-            wsRekap['!autofilter'] = { ref: `A4:J${rekapTotalRowIdx}` };
-            wsRekap['!freeze'] = { xSplit: 0, ySplit: 4 };
-            XLSX.utils.book_append_sheet(wb, wsRekap, 'Rekap Tagihan Anggota');
-
-            // ==================== SHEET 2: MATRIKS STATUS IURAN PER PERIODE ====================
-            const matrixHeaders = ['No', 'Nama Anggota', 'Iuran / Bulan (Rp)', ...allPeriods.map(formatPeriodKeyToShort)];
-            const aoaMatriks = [
-                ['MATRIKS STATUS PEMBAYARAN IURAN ANGGOTA LINTAS PERIODE'],
-                [`Keterangan: Lunas (Tanggal Bayar) | Menunggu Konfirmasi | Belum Bayar | Belum Terdaftar`],
-                [],
-                matrixHeaders
-            ];
-
-            sortedMembers.forEach((m, idx) => {
-                const row = [idx + 1, m.nama || '-', Number(m.iuran) || 0];
-                allPeriods.forEach(pk => {
-                    if (m.tanggalDaftar && m.tanggalDaftar.slice(0, 7) > pk) {
-                        row.push('Belum Terdaftar');
-                        return;
-                    }
-                    const pData = (m.periods && m.periods[pk]) ? m.periods[pk] : {};
-                    const st = pData.status || pData.statusBayar || 'belum';
+                    const colLabel = formatPeriodKeyToShort(pk);
                     if (st === 'lunas') {
-                        row.push(`Lunas (${pData.tanggalBayar || '-'})`);
+                        row[colLabel] = `Lunas (${pData.tanggalBayar || '-'})`;
+                        totalLunasMember += Number(m.iuran) || 0;
                     } else if (st === 'pending') {
-                        row.push('Menunggu Konfirmasi');
+                        row[colLabel] = 'Menunggu Konfirmasi';
                     } else {
-                        row.push('Belum Bayar');
+                        row[colLabel] = 'Belum Bayar';
                     }
                 });
-                aoaMatriks.push(row);
+
+                row['Total Terbayar (Rp)'] = totalLunasMember;
+                return row;
             });
 
-            const wsMatriks = XLSX.utils.aoa_to_sheet(aoaMatriks);
-            const lastColMatriks = matrixHeaders.length - 1;
-            wsMatriks['!merges'] = [
-                { s: { r: 0, c: 0 }, e: { r: 0, c: lastColMatriks } },
-                { s: { r: 1, c: 0 }, e: { r: 1, c: lastColMatriks } }
-            ];
-            wsMatriks['!cols'] = [
-                { wch: 6 },
-                { wch: 24 },
-                { wch: 18 },
-                ...allPeriods.map(() => ({ wch: 20 }))
-            ];
-            if (wsMatriks['A1']) wsMatriks['A1'].s = styles.titleStyle;
-            if (wsMatriks['A2']) wsMatriks['A2'].s = styles.subTitleStyle;
-            for (let c = 0; c <= lastColMatriks; c++) {
-                const ref = XLSX.utils.encode_cell({ r: 3, c });
-                if (wsMatriks[ref]) wsMatriks[ref].s = styles.headerStyle;
-            }
-            for (let r = 4; r < aoaMatriks.length; r++) {
-                const isZebra = (r % 2 === 1);
-                const rNo = XLSX.utils.encode_cell({ r, c: 0 });
-                const rNm = XLSX.utils.encode_cell({ r, c: 1 });
-                const rIu = XLSX.utils.encode_cell({ r, c: 2 });
-                if (wsMatriks[rNo]) wsMatriks[rNo].s = styles.dataTextStyle(isZebra, 'center');
-                if (wsMatriks[rNm]) wsMatriks[rNm].s = styles.dataTextStyle(isZebra, 'left', true);
-                if (wsMatriks[rIu]) wsMatriks[rIu].s = styles.dataNumStyle(isZebra, false);
+            const wsAnggota = XLSX.utils.json_to_sheet(
+                memberRows.length > 0 ? memberRows : [{ 'Info': 'Belum ada data anggota' }]
+            );
+            XLSX.utils.book_append_sheet(wb, wsAnggota, 'Tagihan Anggota');
 
-                for (let c = 3; c <= lastColMatriks; c++) {
-                    const ref = XLSX.utils.encode_cell({ r, c });
-                    if (wsMatriks[ref]) {
-                        const val = String(wsMatriks[ref].v || '');
-                        const color = val.startsWith('Lunas')
-                            ? '047857'
-                            : (val.startsWith('Menunggu') ? 'B45309' : (val === 'Belum Bayar' ? 'BE123C' : '64748B'));
-                        wsMatriks[ref].s = styles.dataTextStyle(isZebra, 'center', val.startsWith('Lunas'), color);
-                    }
-                }
-            }
-            wsMatriks['!freeze'] = { xSplit: 2, ySplit: 4 };
-            XLSX.utils.book_append_sheet(wb, wsMatriks, 'Matriks Per Bulan');
+            // Sheet 2: Arus Kas Semua Periode
+            const txRows = sortTransaksiTerbaru(dataTransaksi).map((tx, idx) => ({
+                'No': idx + 1,
+                'Tanggal': tx.tanggal || '-',
+                'Tipe': tx.tipe === 'pemasukan' ? 'Pemasukan' : 'Pengeluaran',
+                'Kategori': tx.kategori || '-',
+                'Keterangan': tx.keterangan || '-',
+                'Nominal (Rp)': Number(tx.nominal) || 0
+            }));
+            const wsTx = XLSX.utils.json_to_sheet(
+                txRows.length > 0 ? txRows : [{ 'Info': 'Belum ada transaksi' }]
+            );
+            XLSX.utils.book_append_sheet(wb, wsTx, 'Arus Kas');
 
-            // ==================== SHEET 3: RINGKASAN ARUS KAS PER PERIODE ====================
-            const aoaArusKas = [
-                ['RINGKASAN PEMASUKAN & PENGELUARAN KAS PER PERIODE'],
-                [`Dicetak pada: ${exportTimestamp} | Total Saldo Kas Saat Ini: ${formatRupiah(
-                    dataTransaksi.filter(t => t.tipe === 'pemasukan').reduce((s, t) => s + (Number(t.nominal) || 0), 0) -
-                    dataTransaksi.filter(t => t.tipe === 'pengeluaran').reduce((s, t) => s + (Number(t.nominal) || 0), 0)
-                )}`],
-                [],
-                ['Periode', 'Kode Periode', 'Jml Anggota Lunas', 'Jml Belum/Pending', 'Total Pemasukan (Rp)', 'Total Pengeluaran (Rp)', 'Surplus / Defisit (Rp)']
-            ];
-
-            let sumMasukAll = 0;
-            let sumKeluarAll = 0;
-
-            allPeriods.forEach(pk => {
-                const txInPeriod = dataTransaksi.filter(t => (t.tanggal || '').startsWith(pk));
-                const masuk = txInPeriod.filter(t => t.tipe === 'pemasukan').reduce((s, t) => s + (Number(t.nominal) || 0), 0);
-                const keluar = txInPeriod.filter(t => t.tipe === 'pengeluaran').reduce((s, t) => s + (Number(t.nominal) || 0), 0);
-                sumMasukAll += masuk;
-                sumKeluarAll += keluar;
-
-                let pLunas = 0;
-                let pUnpaid = 0;
-                sortedMembers.forEach(m => {
-                    if (m.tanggalDaftar && m.tanggalDaftar.slice(0, 7) > pk) return;
-                    const pData = (m.periods && m.periods[pk]) ? m.periods[pk] : {};
-                    const st = pData.status || pData.statusBayar || 'belum';
-                    if (st === 'lunas') pLunas++;
-                    else pUnpaid++;
-                });
-
-                aoaArusKas.push([
-                    formatPeriodKeyToShort(pk),
-                    pk,
-                    pLunas,
-                    pUnpaid,
-                    masuk,
-                    keluar,
-                    masuk - keluar
-                ]);
-            });
-
-            const arusTotalIdx = aoaArusKas.length;
-            aoaArusKas.push(['', '', '', 'TOTAL KESELURUHAN', sumMasukAll, sumKeluarAll, sumMasukAll - sumKeluarAll]);
-
-            const wsArus = XLSX.utils.aoa_to_sheet(aoaArusKas);
-            wsArus['!merges'] = [
-                { s: { r: 0, c: 0 }, e: { r: 0, c: 6 } },
-                { s: { r: 1, c: 0 }, e: { r: 1, c: 6 } }
-            ];
-            wsArus['!cols'] = [
-                { wch: 16 },
-                { wch: 14 },
-                { wch: 18 },
-                { wch: 18 },
-                { wch: 22 },
-                { wch: 22 },
-                { wch: 22 }
-            ];
-            if (wsArus['A1']) wsArus['A1'].s = styles.titleStyle;
-            if (wsArus['A2']) wsArus['A2'].s = styles.subTitleStyle;
-            for (let c = 0; c <= 6; c++) {
-                const ref = XLSX.utils.encode_cell({ r: 3, c });
-                if (wsArus[ref]) wsArus[ref].s = styles.headerStyle;
-            }
-            for (let r = 4; r < arusTotalIdx; r++) {
-                const isZebra = (r % 2 === 1);
-                const rPer = XLSX.utils.encode_cell({ r, c: 0 });
-                const rCod = XLSX.utils.encode_cell({ r, c: 1 });
-                if (wsArus[rPer]) wsArus[rPer].s = styles.dataTextStyle(isZebra, 'center', true);
-                if (wsArus[rCod]) wsArus[rCod].s = styles.dataTextStyle(isZebra, 'center');
-                for (let c = 2; c <= 6; c++) {
-                    const ref = XLSX.utils.encode_cell({ r, c });
-                    if (wsArus[ref]) {
-                        const color = c === 4 ? '047857' : (c === 5 ? 'BE123C' : '0F172A');
-                        wsArus[ref].s = styles.dataNumStyle(isZebra, c >= 4, color);
-                    }
-                }
-            }
-            for (let c = 0; c <= 3; c++) {
-                const ref = XLSX.utils.encode_cell({ r: arusTotalIdx, c });
-                if (wsArus[ref]) wsArus[ref].s = styles.totalRowLabelStyle;
-            }
-            [4, 5, 6].forEach(c => {
-                const ref = XLSX.utils.encode_cell({ r: arusTotalIdx, c });
-                if (wsArus[ref]) wsArus[ref].s = styles.totalRowNumStyle;
-            });
-            wsArus['!freeze'] = { xSplit: 0, ySplit: 4 };
-            XLSX.utils.book_append_sheet(wb, wsArus, 'Arus Kas Per Periode');
-
-            const dateStr = new Date().toISOString().split('T')[0];
-            XLSX.writeFile(wb, `Laporan_Tagihan_Anggota_Semua_Periode_${dateStr}.xlsx`);
-            showToast('File Excel laporan anggota & arus kas semua periode berhasil diunduh!', 'success');
+            const todayStr = new Date().toISOString().split('T')[0];
+            XLSX.writeFile(wb, `Laporan_Lengkap_Tagihan_Kas_${todayStr}.xlsx`);
+            showToast('File Excel Laporan Anggota & Arus Kas berhasil diunduh!', 'success');
         }
 
-        // ================= UTILITIES =================
-        function formatRupiah(num) {
-            return 'Rp ' + (Number(num) || 0).toLocaleString('id-ID');
+        // ================= HELPER FORMATTER & TOAST =================
+        function formatRupiah(angka) {
+            const num = Number(angka) || 0;
+            const isNeg = num < 0;
+            const absFormatted = Math.abs(num).toLocaleString('id-ID');
+            return `${isNeg ? '-' : ''}Rp ${absFormatted}`;
         }
 
-        function escapeHtml(text) {
-            if (!text) return '';
-            return String(text)
-                .replace(/&/g, "&amp;")
-                .replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;")
-                .replace(/"/g, "&quot;")
-                .replace(/'/g, "&#039;");
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
         }
 
         function showToast(message, type = 'info') {
             const container = document.getElementById('toastContainer');
+            if (!container) return;
+
+            const colorMap = {
+                success: 'bg-emerald-600 text-white border-emerald-500',
+                error: 'bg-rose-600 text-white border-rose-500',
+                info: 'bg-slate-900 text-white border-slate-700'
+            };
+            const iconMap = {
+                success: 'fa-circle-check',
+                error: 'fa-circle-exclamation',
+                info: 'fa-circle-info'
+            };
+
             const toast = document.createElement('div');
-
-            let bg = 'bg-slate-900 text-white';
-            let icon = 'fa-circle-info text-sky-400';
-
-            if (type === 'success') {
-                bg = 'bg-emerald-700 text-white';
-                icon = 'fa-circle-check text-emerald-200';
-            } else if (type === 'error') {
-                bg = 'bg-rose-700 text-white';
-                icon = 'fa-circle-exclamation text-rose-200';
-            }
-
-            toast.className = `${bg} px-4 py-3 rounded-2xl shadow-xl text-xs font-semibold flex items-center gap-2.5 transform transition-all duration-300 translate-y-2 opacity-0 pointer-events-auto max-w-xs border border-white/10`;
-            toast.innerHTML = `<i class="fa-solid ${icon} text-sm"></i><span>${escapeHtml(message)}</span>`;
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-xl border text-xs font-semibold max-w-xs transition-all duration-300 transform translate-y-0 opacity-100 ${colorMap[type] || colorMap.info}`;
+            toast.innerHTML = `
+                <i class="fa-solid ${iconMap[type] || iconMap.info} text-sm shrink-0"></i>
+                <span class="leading-snug">${escapeHtml(message)}</span>
+            `;
 
             container.appendChild(toast);
 
-            requestAnimationFrame(() => {
-                toast.classList.remove('translate-y-2', 'opacity-0');
-            });
-
             setTimeout(() => {
-                toast.classList.add('opacity-0', 'translate-y-1');
+                toast.classList.add('opacity-0', 'translate-y-2');
                 setTimeout(() => toast.remove(), 300);
-            }, 3200);
+            }, 3400);
         }
     </script>
 </body>
