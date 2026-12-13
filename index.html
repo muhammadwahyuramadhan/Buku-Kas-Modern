@@ -4938,9 +4938,9 @@
             }
 
             const textLines = [
-                `Halo ${member.nama},`,
+                `Halo *${member.nama}*,`,
                 '',
-                `Mengingatkan untuk pembayaran iuran kas periode ${shortPeriod} sebesar ${formatRupiah(member.iuran)}.`,
+                `Mengingatkan untuk pembayaran iuran kas periode *${shortPeriod}* sebesar *${formatRupiah(member.iuran)}*.`,
                 ...(rekInfoLines.length > 0 ? ['', 'Pembayaran dapat ditransfer ke:', ...rekInfoLines] : []),
                 '',
                 'Setelah transfer, mohon unggah bukti pembayaran melalui aplikasi *Buku Kas Modern*. Terima kasih!'
