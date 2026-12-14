@@ -655,7 +655,7 @@
                 <div class="bg-white rounded-2xl p-4 md:p-5 shadow-sm border border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                         <h3 class="text-base font-bold text-slate-900">Manajemen Transaksi Kas</h3>
-                        <p class="text-xs text-slate-500">Catat pemasukan dan pengeluaran kas langsung ke Spreadsheet</p>
+                        <p class="text-xs text-slate-500">Catat pemasukan dan pengeluaran kas langsung ke DataBase</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         <button onclick="exportTransaksiExcel()" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-semibold text-xs px-4 py-2.5 rounded-xl shadow-md transition flex items-center justify-center gap-2">
@@ -761,7 +761,7 @@
                                             Khusus Catatan Admin
                                         </span>
                                     </div>
-                                    <p class="text-xs text-slate-500 mt-0.5">Tersimpan di Spreadsheet khusus panel Admin dan tidak ikut dijumlahkan ke Total Kas Saat Ini di Beranda.</p>
+                                    <p class="text-xs text-slate-500 mt-0.5">Tersimpan di DataBase khusus panel Admin dan tidak ikut dijumlahkan ke Total Kas Saat Ini di Beranda.</p>
                                 </div>
                                 <div class="w-10 h-10 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0 border border-brand-100">
                                     <i class="fa-solid fa-vault text-base"></i>
@@ -774,7 +774,7 @@
                                 </button>
                             </form>
                             <div class="bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2 flex items-center justify-between text-[11px]">
-                                <span class="text-slate-500">Tersimpan di Spreadsheet:</span>
+                                <span class="text-slate-500">Tersimpan di DataBase:</span>
                                 <span id="adminSavedKasAwalDisplay" class="font-extrabold text-slate-800 font-mono tabular-nums">Rp 0</span>
                             </div>
                         </div>
@@ -807,7 +807,7 @@
                                 </button>
                                 <button type="button" id="btnReloadServerData" onclick="muatUlangDariSpreadsheet()" class="w-full bg-slate-800 hover:bg-slate-900 active:scale-95 text-white font-semibold text-xs py-2.5 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
                                     <i class="fa-solid fa-cloud-arrow-down"></i>
-                                    <span>Muat Ulang Data dari Spreadsheet</span>
+                                    <span>Muat Ulang Data dari DataBase</span>
                                 </button>
                             </div>
                         </div>
@@ -985,7 +985,7 @@
                     <i class="fa-solid fa-lock text-2xl text-sky-200"></i>
                 </div>
                 <h3 class="text-lg font-bold">Login Admin Buku Kas</h3>
-                <p class="text-xs text-sky-100/80 mt-1">Masukkan 4 digit PIN aktif yang terdaftar di Spreadsheet</p>
+                <p class="text-xs text-sky-100/80 mt-1">Masukkan 4 digit PIN aktif yang terdaftar di DataBase</p>
             </div>
 
             <div class="p-6 space-y-5 text-center">
@@ -1990,7 +1990,7 @@
                 lastRenderedSnapshotSig = '';
 
                 updateRealLocalCacheSize();
-                showToast('Cache lokal browser dibersihkan (0 KB). Klik "Muat Ulang Data" bila ingin menarik ulang dari Spreadsheet.', 'success');
+                showToast('Cache lokal browser dibersihkan (0 KB). Klik "Muat Ulang Data" bila ingin menarik ulang dari DataBase.', 'success');
             });
         }
 
@@ -1998,14 +1998,14 @@
             await withActionLock('reload_server_data', 'btnReloadServerData', async () => {
                 nextRetryTimestamp = 0;
                 consecutiveSyncFailures = 0;
-                showToast('Memuat ulang data segar dari Google Spreadsheet...', 'info');
+                showToast('Memuat ulang data segar dari DataBase...', 'info');
                 await fetchAllFromSheet(false, true);
 
                 syncAdminKasAwalDisplay();
                 populateAdminRekeningForm();
                 syncAdminRekPreview();
                 updateRealLocalCacheSize();
-                showToast('Data terbaru berhasil dimuat dari Google Spreadsheet!', 'success');
+                showToast('Data terbaru berhasil dimuat dari DataBase!', 'success');
             });
         }
 
@@ -2315,7 +2315,7 @@
                     saveLocalCacheAndRender({ force: true });
                 }
                 recordSyncFailure(lastError);
-                showToast('Gagal menyimpan ke Spreadsheet. Perubahan dikembalikan.', 'error');
+                showToast('Gagal menyimpan ke DataBase. Perubahan dikembalikan.', 'error');
                 return null;
             } finally {
                 isMutating = false;
@@ -2332,11 +2332,11 @@
 
             if (state === 'syncing') {
                 el.className = "w-6 h-6 rounded-full bg-white/25 border border-white/40 inline-flex items-center justify-center text-sky-100 transition shrink-0";
-                el.title = "Menyinkronkan data dari Spreadsheet...";
+                el.title = "Menyinkronkan data dari DataBase...";
                 el.innerHTML = `<i class="fa-solid fa-arrows-rotate fa-spin text-[11px]"></i>`;
             } else if (state === 'updating') {
                 el.className = "w-6 h-6 rounded-full bg-amber-400/25 border border-amber-300/60 inline-flex items-center justify-center text-amber-200 transition shrink-0";
-                el.title = "Menyimpan perubahan ke Spreadsheet...";
+                el.title = "Menyimpan perubahan ke DataBase...";
                 el.innerHTML = `<i class="fa-solid fa-cloud-arrow-up animate-pulse text-[11px]"></i>`;
             } else if (state === 'auth_error') {
                 el.className = "w-6 h-6 rounded-full bg-rose-500/25 border border-rose-300/60 inline-flex items-center justify-center text-rose-200 transition shrink-0";
@@ -2348,7 +2348,7 @@
                 el.innerHTML = `<i class="fa-solid fa-wifi text-[11px]"></i>`;
             } else {
                 el.className = "w-6 h-6 rounded-full bg-white/15 border border-white/25 inline-flex items-center justify-center text-emerald-200 transition shrink-0";
-                el.title = "Tersinkronisasi otomatis dengan Spreadsheet";
+                el.title = "Tersinkronisasi otomatis dengan DataBase";
                 el.innerHTML = `<i class="fa-solid fa-arrows-rotate text-[11px]"></i>`;
             }
         }
@@ -2496,7 +2496,7 @@
                     recordSyncFailure(new Error('EMPTY_OR_ERROR_PAYLOAD'));
                 }
             } catch (err) {
-                console.warn('Sync dari spreadsheet gagal:', err);
+                console.warn('Sync dari DataBase gagal:', err);
                 recordSyncFailure(err);
             } finally {
                 isSyncInFlight = false;
@@ -5212,7 +5212,7 @@
                 kasAwal = newVal;
                 syncAdminKasAwalDisplay();
                 saveLocalCacheAndRender();
-                showToast('Saldo kas awal disimpan ke Spreadsheet!', 'success');
+                showToast('Saldo kas awal disimpan ke DataBase!', 'success');
 
                 await callAppsScriptPost({
                     action: 'saveSaldoKas',
@@ -5267,7 +5267,7 @@
                 infoRekening = updatedRek;
                 syncAdminRekPreview();
                 saveLocalCacheAndRender();
-                showToast('Informasi rekening tujuan disimpan ke Spreadsheet!', 'success');
+                showToast('Informasi rekening tujuan disimpan ke DataBase!', 'success');
 
                 await callAppsScriptPost({
                     action: 'saveMetodePembayaran',
