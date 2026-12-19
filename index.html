@@ -694,9 +694,16 @@
                         <p class="text-xs text-slate-500">Catat pemasukan dan pengeluaran kas langsung ke DataBase</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
-                        <button onclick="exportTransaksiExcel()" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-semibold text-xs px-4 py-2.5 rounded-xl shadow-md transition flex items-center justify-center gap-2">
-                            <i class="fa-solid fa-file-excel"></i> Unduh Excel
-                        </button>
+                    <!-- Tombol di Kelola Transaksi (1 tahun penuh / sesuai tahun aktif) -->
+                    <button
+                      type="button"
+                      id="btnUnduhExcelTransaksi"
+                      onclick="unduhExcelAdmin('semua', String(selectedYear || new Date().getFullYear()), '', this)"
+                      class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-semibold text-xs px-4 py-2.5 rounded-xl shadow-md transition flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                      <i class="fa-solid fa-file-excel"></i>
+                      <span>Unduh Excel</span>
+                    </button>
                         <button onclick="openModalTambahTransaksi()" class="bg-brand-600 hover:bg-brand-700 active:scale-95 text-white font-semibold text-xs px-4 py-2.5 rounded-xl shadow-md transition flex items-center justify-center gap-2">
                             <i class="fa-solid fa-plus"></i> Tambah Transaksi
                         </button>
@@ -741,9 +748,16 @@
                                 <i class="fa-solid fa-filter-circle-xmark text-slate-500"></i>
                                 <span>Semua Periode</span>
                             </button>
-                            <button type="button" onclick="exportAnggotaTagihanExcel()" title="Unduh Laporan Tagihan Anggota & Arus Kas Semua Periode (Excel)" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-semibold text-xs px-3.5 py-2.5 rounded-xl shadow-md transition flex items-center justify-center gap-2 whitespace-nowrap">
-                                <i class="fa-solid fa-file-excel"></i>
-                                <span>Unduh Excel</span>
+                            <!-- Tombol di Kelola Anggota & Tagihan (mengikuti filter periode jika aktif) -->
+                            <button
+                              type="button"
+                              id="btnUnduhExcelRekap"
+                              onclick="handleUnduhExcelRekap(this)"
+                              title="Unduh Laporan Kas, Transaksi & Rekap Iuran (Excel)"
+                              class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-semibold text-xs px-3.5 py-2.5 rounded-xl shadow-md transition flex items-center justify-center gap-2 whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed"
+                            >
+                              <i class="fa-solid fa-file-excel"></i>
+                              <span>Unduh Excel</span>
                             </button>
                             <button type="button" onclick="openModalTambahAnggota()" aria-label="Tambah Anggota" title="Tambah Anggota Baru" class="bg-brand-600 hover:bg-brand-700 active:scale-95 text-white font-semibold text-xs w-10 h-9.5 py-2.5 rounded-xl shadow-md transition flex items-center justify-center shrink-0">
                                 <i class="fa-solid fa-user-plus text-sm"></i>
@@ -5249,90 +5263,159 @@ Penerima     : ${bendaharaNama}`;
             showToast(`Rekening ${index} berhasil dihapus.`, 'info');
         }
 
-        // ================= EXPORT EXCEL (XLSX) =================
-        function exportTransaksiExcel() {
-            if (typeof XLSX === 'undefined') {
-                showToast('Pustaka Excel belum termuat.', 'error');
-                return;
-            }
-            const rows = sortTransaksiTerbaru(dataTransaksi).map((t, i) => ({
-                No: i + 1,
-                Tanggal: t.tanggal,
-                Tipe: t.tipe === 'pemasukan' ? 'Pemasukan' : 'Pengeluaran',
-                Kategori: t.kategori,
-                Keterangan: t.keterangan || '-',
-                Nominal: t.nominal
-            }));
-            const ws = XLSX.utils.json_to_sheet(rows);
-            const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, 'Transaksi Kas');
-            XLSX.writeFile(wb, `Buku_Kas_Transaksi_${new Date().toISOString().split('T')[0]}.xlsx`);
-            showToast('File Excel transaksi berhasil diunduh!', 'success');
+        // ================= EXPORT EXCEL (XLSX VIA APPS SCRIPT) =================
+        function getAdminToken_() {
+            return (
+                (typeof adminSessionToken !== 'undefined' && adminSessionToken) ||
+                sessionStorage.getItem('adminSessionToken') ||
+                localStorage.getItem('adminSessionToken') ||
+                ''
+            );
         }
-
-        function exportAnggotaTagihanExcel() {
-            if (typeof XLSX === 'undefined') {
-                showToast('Pustaka Excel belum termuat.', 'error');
-                return;
-            }
-            const targetPeriod = getAdminTargetPeriodKey();
-            const rows = dataAnggota.map((m, i) => {
-                const pData = (m.periods && m.periods[targetPeriod]) ? m.periods[targetPeriod] : {};
-                const st = pData.status || pData.statusBayar || 'belum';
+        
+        function getActiveAdminExportParams() {
+            const fallbackYear = String(new Date().getFullYear());
+            const filterActive = typeof adminAnggotaFilterActive !== 'undefined' && Boolean(adminAnggotaFilterActive);
+        
+            if (filterActive) {
+                const periodKey =
+                    typeof getAdminTargetPeriodKey === 'function'
+                        ? String(getAdminTargetPeriodKey() || '')
+                        : '';
+                const year =
+                    typeof adminAnggotaFilterYear !== 'undefined' && adminAnggotaFilterYear
+                        ? String(adminAnggotaFilterYear)
+                        : (periodKey.slice(0, 4) || fallbackYear);
+        
                 return {
-                    No: i + 1,
-                    Nama: m.nama,
-                    No_WA: getDisplayPhoneNumber(m),
-                    Iuran: m.iuran,
-                    Periode: formatPeriodKeyToShort(targetPeriod),
-                    Status: st === 'lunas' ? 'Lunas' : (st === 'pending' ? 'Menunggu Konfirmasi' : 'Belum Bayar'),
-                    Tanggal_Bayar: pData.tanggalBayar || '-'
+                    mode: periodKey ? 'periode' : 'semua',
+                    year,
+                    periodKey
                 };
-            });
-            const ws = XLSX.utils.json_to_sheet(rows);
-            const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, 'Tagihan Anggota');
-            XLSX.writeFile(wb, `Tagihan_Anggota_${targetPeriod}.xlsx`);
-            showToast('File Excel tagihan anggota berhasil diunduh!', 'success');
+            }
+        
+            const year = typeof selectedYear !== 'undefined' && selectedYear ? String(selectedYear) : fallbackYear;
+            return {
+                mode: 'semua',
+                year,
+                periodKey: ''
+            };
         }
-async function unduhExcelAdmin(mode = 'semua', year = '2027', periodKey = '') {
-            if (!isAdminSessionValid()) {
-                openPinModal();
+        
+        function handleUnduhExcelRekap(btnEl = null) {
+            const { mode, year, periodKey } = getActiveAdminExportParams();
+            return unduhExcelAdmin(mode, year, periodKey, btnEl);
+        }
+        
+        function triggerDownloadFromBase64_(base64, mimeType, fileName) {
+            const cleanBase64 = String(base64 || '').replace(/^data:.*;base64,/, '').trim();
+            const byteChars = atob(cleanBase64);
+            const byteArrays = [];
+            const sliceSize = 1024;
+        
+            for (let offset = 0; offset < byteChars.length; offset += sliceSize) {
+                const slice = byteChars.slice(offset, offset + sliceSize);
+                const byteNumbers = new Array(slice.length);
+                for (let i = 0; i < slice.length; i++) {
+                    byteNumbers[i] = slice.charCodeAt(i);
+                }
+                byteArrays.push(new Uint8Array(byteNumbers));
+            }
+        
+            const blob = new Blob(byteArrays, {
+                type: mimeType || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName || `Laporan_Kas_${new Date().toISOString().slice(0, 10)}.xlsx`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
+        }
+        
+        async function unduhExcelAdmin(mode = 'semua', year = '2027', periodKey = '', btnEl = null) {
+            if (typeof isAdminSessionValid === 'function' && !isAdminSessionValid()) {
+                if (typeof openPinModal === 'function') openPinModal();
+                if (typeof showToast === 'function') showToast('Sesi admin berakhir. Silakan login ulang.', 'error');
                 return;
             }
-            showToast('Menyiapkan file Excel dari server...', 'info');
+        
+            const token = getAdminToken_();
+            if (!token) {
+                if (typeof openPinModal === 'function') openPinModal();
+                if (typeof showToast === 'function') showToast('Token sesi admin tidak ditemukan.', 'error');
+                return;
+            }
+        
+            const normalizedYear = String(year || new Date().getFullYear());
+            const normalizedMode = periodKey ? 'periode' : (mode === 'periode' ? 'periode' : 'semua');
+            const payload = {
+                action: 'exportExcel',
+                token,
+                mode: normalizedMode,
+                year: normalizedYear,
+                periodKey: normalizedMode === 'periode' ? String(periodKey) : ''
+            };
+        
+            const originalHtml = btnEl ? btnEl.innerHTML : '';
+            if (btnEl) {
+                btnEl.disabled = true;
+                btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Menyiapkan...</span>';
+            }
+            if (typeof showToast === 'function') {
+                showToast('Menyiapkan file Excel (Ringkasan, Transaksi & Rekap Iuran)...', 'info');
+            }
+        
             try {
                 const res = await fetch(APPS_SCRIPT_URL, {
                     method: 'POST',
-                    body: JSON.stringify({
-                        action: 'exportExcel',
-                        token: adminSessionToken, // Token sesi login admin
-                        mode,      // 'semua' (1 tahun penuh, 2026 hanya Des) atau 'periode'
-                        year,      // contoh: '2026' atau '2027'
-                        periodKey  // contoh: '2027-03' jika mode = 'periode'
-                    })
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(payload)
                 });
+        
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}`);
+                }
+        
                 const json = await res.json();
                 if (json.status !== 'success') {
-                    showToast(json.message || 'Gagal mengunduh Excel.', 'error');
-                    return;
+                    throw new Error(json.message || 'Gagal membuat file Excel di server.');
                 }
-
-                const byteChars = atob(json.base64);
-                const byteNums = new Array(byteChars.length);
-                for (let i = 0; i < byteChars.length; i++) byteNums[i] = byteChars.charCodeAt(i);
-                const blob = new Blob([new Uint8Array(byteNums)], { type: json.mimeType });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = json.fileName;
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                URL.revokeObjectURL(url);
-                showToast('File Excel berhasil diunduh!', 'success');
+        
+                const defaultName =
+                    normalizedMode === 'periode' && payload.periodKey
+                        ? `Laporan_Kas_${payload.periodKey}.xlsx`
+                        : `Laporan_Kas_${normalizedYear}.xlsx`;
+        
+                if (json.base64) {
+                    triggerDownloadFromBase64_(json.base64, json.mimeType, json.fileName || defaultName);
+                } else if (json.downloadUrl) {
+                    const a = document.createElement('a');
+                    a.href = json.downloadUrl;
+                    a.target = '_blank';
+                    a.rel = 'noopener noreferrer';
+                    a.download = json.fileName || defaultName;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                } else {
+                    throw new Error('Respons server tidak menyertakan base64 maupun downloadUrl.');
+                }
+        
+                if (typeof showToast === 'function') {
+                    showToast(`Berhasil mengunduh ${json.fileName || defaultName}`, 'success');
+                }
             } catch (err) {
-                showToast('Gagal terhubung ke server saat mengunduh Excel.', 'error');
+                if (typeof showToast === 'function') {
+                    showToast(err.message || 'Gagal mengunduh file Excel.', 'error');
+                }
+            } finally {
+                if (btnEl) {
+                    btnEl.disabled = false;
+                    btnEl.innerHTML = originalHtml;
+                }
             }
         }
         // ================= UTILITIES =================
