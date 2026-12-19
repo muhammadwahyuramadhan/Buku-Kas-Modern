@@ -5295,7 +5295,46 @@ Penerima     : ${bendaharaNama}`;
             XLSX.writeFile(wb, `Tagihan_Anggota_${targetPeriod}.xlsx`);
             showToast('File Excel tagihan anggota berhasil diunduh!', 'success');
         }
+async function unduhExcelAdmin(mode = 'semua', year = '2027', periodKey = '') {
+            if (!isAdminSessionValid()) {
+                openPinModal();
+                return;
+            }
+            showToast('Menyiapkan file Excel dari server...', 'info');
+            try {
+                const res = await fetch(APPS_SCRIPT_URL, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        action: 'exportExcel',
+                        token: adminSessionToken, // Token sesi login admin
+                        mode,      // 'semua' (1 tahun penuh, 2026 hanya Des) atau 'periode'
+                        year,      // contoh: '2026' atau '2027'
+                        periodKey  // contoh: '2027-03' jika mode = 'periode'
+                    })
+                });
+                const json = await res.json();
+                if (json.status !== 'success') {
+                    showToast(json.message || 'Gagal mengunduh Excel.', 'error');
+                    return;
+                }
 
+                const byteChars = atob(json.base64);
+                const byteNums = new Array(byteChars.length);
+                for (let i = 0; i < byteChars.length; i++) byteNums[i] = byteChars.charCodeAt(i);
+                const blob = new Blob([new Uint8Array(byteNums)], { type: json.mimeType });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = json.fileName;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+                showToast('File Excel berhasil diunduh!', 'success');
+            } catch (err) {
+                showToast('Gagal terhubung ke server saat mengunduh Excel.', 'error');
+            }
+        }
         // ================= UTILITIES =================
         function formatRupiah(num) {
             const val = Number(num) || 0;
