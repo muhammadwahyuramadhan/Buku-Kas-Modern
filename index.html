@@ -5068,24 +5068,53 @@ Penerima     : ${bendaharaNama}`;
         }
 
         function kirimPengingatWa(memberId, periodKey) {
-            const member = dataAnggota.find(m => m.id === memberId);
-            if (!member) return;
+    const member = dataAnggota.find(m => m.id === memberId);
+    if (!member) return;
 
-            let waNum = String(member.noHp || '').replace(/\D/g, '');
-            if (waNum.startsWith('0')) waNum = '62' + waNum.slice(1);
-            if (!waNum) {
-                showToast('Nomor WhatsApp anggota belum diisi.', 'error');
-                return;
-            }
+    let waNum = String(member.noHp || '').replace(/\D/g, '');
+    if (waNum.startsWith('0')) waNum = '62' + waNum.slice(1);
+    if (!waNum) {
+        showToast('Nomor WhatsApp anggota belum diisi.', 'error');
+        return;
+    }
 
-            const normRek = normalizeInfoRekening(infoRekening);
-            const shortPeriod = formatPeriodKeyToShort(periodKey);
-            let rekText = '';
-            if (normRek.noRek1) rekText += `\n• ${normRek.bank1}: ${normRek.noRek1} (a.n. ${normRek.atasNama1})`;
-            if (normRek.noRek2) rekText += `\n• ${normRek.bank2}: ${normRek.noRek2} (a.n. ${normRek.atasNama2})`;
+    const normRek = normalizeInfoRekening(infoRekening);
+    const shortPeriod = formatPeriodKeyToShort(periodKey);
+    const rekList = [];
+    if (normRek.noRek1) {
+        rekList.push({ bank: normRek.bank1, noRek: normRek.noRek1, atasNama: normRek.atasNama1 });
+    }
+    if (normRek.noRek2) {
+        rekList.push({ bank: normRek.bank2, noRek: normRek.noRek2, atasNama: normRek.atasNama2 });
+    }
 
-            const msg = `Halo *${member.nama}*,\nPengingat iuran kas periode *${shortPeriod}* sebesar *${formatRupiah(member.iuran)}* belum tercatat lunas.\n${rekText ? '\nTransfer ke:' + rekText + '\n' : ''}\nTerima kasih! — *Buku Kas Modern*`;
-            window.open(`https://wa.me/${waNum}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+    const msg = buildWaReminderText({
+        nama: member.nama,
+        periodeLabel: shortPeriod,
+        nominalRp: formatRupiah(member.iuran),
+        rekList
+    });
+
+    window.open(`https://wa.me/${waNum}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+}
+
+function buildWaReminderText({ nama, periodeLabel, nominalRp, rekList = [] }) {
+    const linesRek = rekList
+        .filter(r => r && (r.bank || r.noRek))
+        .map((r, idx) => `- Rekening ${idx + 1} (${r.bank}): ${r.noRek} (a.n. ${r.atasNama})`)
+        .join('\n');
+
+    return [
+        `Halo *${nama}*,`,
+        '',
+        `Mengingatkan untuk pembayaran iuran kas periode *${periodeLabel}* sebesar *${nominalRp}* belum tercatat lunas.`,
+        '',
+        'Pembayaran dapat ditransfer ke:',
+        linesRek,
+        '',
+        'Setelah transfer, mohon unggah bukti pembayaran melalui aplikasi *Buku Kas Modern*. Terima kasih!'
+    ].join('\n');
+}
         }
 
         // ================= SALDO KAS AWAL & REKENING BENDAHARA =================
