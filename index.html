@@ -5263,7 +5263,7 @@ Penerima     : ${bendaharaNama}`;
             showToast(`Rekening ${index} berhasil dihapus.`, 'info');
         }
 
-        // ================= EXPORT EXCEL (XLSX VIA APPS SCRIPT) =================
+// ================= EXPORT EXCEL (XLSX VIA APPS SCRIPT + SHEETJS BROWSER) =================
         function getAdminToken_() {
             return (
                 (typeof adminSessionToken !== 'undefined' && adminSessionToken) ||
@@ -5272,11 +5272,11 @@ Penerima     : ${bendaharaNama}`;
                 ''
             );
         }
-        
+
         function getActiveAdminExportParams() {
             const fallbackYear = String(new Date().getFullYear());
             const filterActive = typeof adminAnggotaFilterActive !== 'undefined' && Boolean(adminAnggotaFilterActive);
-        
+
             if (filterActive) {
                 const periodKey =
                     typeof getAdminTargetPeriodKey === 'function'
@@ -5286,14 +5286,14 @@ Penerima     : ${bendaharaNama}`;
                     typeof adminAnggotaFilterYear !== 'undefined' && adminAnggotaFilterYear
                         ? String(adminAnggotaFilterYear)
                         : (periodKey.slice(0, 4) || fallbackYear);
-        
+
                 return {
                     mode: periodKey ? 'periode' : 'semua',
                     year,
                     periodKey
                 };
             }
-        
+
             const year = typeof selectedYear !== 'undefined' && selectedYear ? String(selectedYear) : fallbackYear;
             return {
                 mode: 'semua',
@@ -5301,18 +5301,18 @@ Penerima     : ${bendaharaNama}`;
                 periodKey: ''
             };
         }
-        
+
         function handleUnduhExcelRekap(btnEl = null) {
             const { mode, year, periodKey } = getActiveAdminExportParams();
             return unduhExcelAdmin(mode, year, periodKey, btnEl);
         }
-        
+
         function triggerDownloadFromBase64_(base64, mimeType, fileName) {
             const cleanBase64 = String(base64 || '').replace(/^data:.*;base64,/, '').trim();
             const byteChars = atob(cleanBase64);
             const byteArrays = [];
             const sliceSize = 1024;
-        
+
             for (let offset = 0; offset < byteChars.length; offset += sliceSize) {
                 const slice = byteChars.slice(offset, offset + sliceSize);
                 const byteNumbers = new Array(slice.length);
@@ -5321,7 +5321,7 @@ Penerima     : ${bendaharaNama}`;
                 }
                 byteArrays.push(new Uint8Array(byteNumbers));
             }
-        
+
             const blob = new Blob(byteArrays, {
                 type: mimeType || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
             });
@@ -5334,21 +5334,124 @@ Penerima     : ${bendaharaNama}`;
             a.remove();
             setTimeout(() => URL.revokeObjectURL(url), 1500);
         }
-        
+
+        function handleExportExcelResponse_(res, fallbackName) {
+            const fileName = res.fileName || fallbackName || 'Laporan_Kas.xlsx';
+
+            // 1. Jika server mengirim base64
+            if (res.base64) {
+                triggerDownloadFromBase64_(res.base64, res.mimeType, fileName);
+                return fileName;
+            }
+
+            // 2. Jika server mengirim downloadUrl
+            if (res.downloadUrl) {
+                const a = document.createElement('a');
+                a.href = res.downloadUrl;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                a.download = fileName;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                return fileName;
+            }
+
+            // 3. Generate .xlsx langsung di browser dari JSON (summary, transaksi, rekapIuran)
+            const s = res.summary || {};
+            const txRows = Array.isArray(res.transaksi) ? res.transaksi : [];
+            const rekapRows = Array.isArray(res.rekapIuran) ? res.rekapIuran : [];
+            const pKeys = Array.isArray(s.periodKeys) ? s.periodKeys : [];
+            const pLabels = Array.isArray(s.periodLabels) ? s.periodLabels : pKeys;
+
+            if (typeof XLSX !== 'undefined') {
+                const wb = XLSX.utils.book_new();
+
+                const ringAOA = [
+                    ['LAPORAN BUKU KAS MODERN', ''],
+                    ['Cakupan Data', s.label || ''],
+                    ['Tanggal Ekspor', res.exportedAt || ''],
+                    ['', ''],
+                    ['Keterangan', 'Nominal (Rp)'],
+                    ['Saldo Kas Awal', Number(s.saldoAwal || 0)],
+                    ['Total Uang Masuk', Number(s.totalMasuk || 0)],
+                    ['Total Uang Keluar', Number(s.totalKeluar || 0)],
+                    ['Selisih Bersih (Masuk - Keluar)', Number(s.selisihBersih || 0)],
+                    ['Saldo Akhir Estimasi', Number(s.saldoAkhir || 0)]
+                ];
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ringAOA), 'Ringkasan Kas');
+
+                const txAOA = [
+                    ['No', 'Tanggal', 'Periode', 'Tipe', 'Kategori', 'Keterangan', 'Uang Masuk (Rp)', 'Uang Keluar (Rp)'],
+                    ...txRows.map(t => [
+                        t.no,
+                        t.tanggal,
+                        t.periode,
+                        t.tipe,
+                        t.kategori,
+                        t.keterangan,
+                        Number(t.masuk || 0),
+                        Number(t.keluar || 0)
+                    ]),
+                    ['', '', '', '', '', 'TOTAL UANG MASUK', Number(s.totalMasuk || 0), 0],
+                    ['', '', '', '', '', 'TOTAL UANG KELUAR', 0, Number(s.totalKeluar || 0)],
+                    ['', '', '', '', '', 'SELISIH BERSIH', Number(s.selisihBersih || 0), 0]
+                ];
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(txAOA), 'Transaksi');
+
+                const rekapAOA = [
+                    ['No', 'Nama Anggota', 'Nominal Iuran (Rp)', ...pLabels, 'Total Terbayar (Rp)', 'Total Belum (Rp)'],
+                    ...rekapRows.map(r => [
+                        r.no,
+                        r.nama,
+                        Number(r.iuran || 0),
+                        ...pKeys.map(pk => (r.statusByPeriod && r.statusByPeriod[pk]) || 'BELUM'),
+                        Number(r.totalTerbayar || 0),
+                        Number(r.totalBelum || 0)
+                    ]),
+                    ['', 'TOTAL KESELURUHAN', '', ...pKeys.map(() => ''), Number(s.grandTotalTerbayar || 0), Number(s.grandTotalBelum || 0)]
+                ];
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rekapAOA), 'Rekap Iuran');
+
+                XLSX.writeFile(wb, fileName);
+                return fileName;
+            }
+
+            // 4. Fallback CSV jika CDN SheetJS gagal dimuat
+            const csvName = fileName.replace(/\.xlsx$/i, '.csv');
+            const csvLines = [
+                ['No', 'Tanggal', 'Periode', 'Tipe', 'Kategori', 'Keterangan', 'Masuk', 'Keluar'],
+                ...txRows.map(t => [t.no, t.tanggal, t.periode, t.tipe, t.kategori, t.keterangan, t.masuk, t.keluar])
+            ]
+                .map(row => row.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
+                .join('\n');
+
+            const csvBlob = new Blob(['\uFEFF' + csvLines], { type: 'text/csv;charset=utf-8;' });
+            const csvUrl = URL.createObjectURL(csvBlob);
+            const a = document.createElement('a');
+            a.href = csvUrl;
+            a.download = csvName;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(csvUrl), 1500);
+            return csvName;
+        }
+
         async function unduhExcelAdmin(mode = 'semua', year = '2027', periodKey = '', btnEl = null) {
             if (typeof isAdminSessionValid === 'function' && !isAdminSessionValid()) {
                 if (typeof openPinModal === 'function') openPinModal();
                 if (typeof showToast === 'function') showToast('Sesi admin berakhir. Silakan login ulang.', 'error');
                 return;
             }
-        
+
             const token = getAdminToken_();
             if (!token) {
                 if (typeof openPinModal === 'function') openPinModal();
                 if (typeof showToast === 'function') showToast('Token sesi admin tidak ditemukan.', 'error');
                 return;
             }
-        
+
             const normalizedYear = String(year || new Date().getFullYear());
             const normalizedMode = periodKey ? 'periode' : (mode === 'periode' ? 'periode' : 'semua');
             const payload = {
@@ -5358,7 +5461,7 @@ Penerima     : ${bendaharaNama}`;
                 year: normalizedYear,
                 periodKey: normalizedMode === 'periode' ? String(periodKey) : ''
             };
-        
+
             const originalHtml = btnEl ? btnEl.innerHTML : '';
             if (btnEl) {
                 btnEl.disabled = true;
@@ -5367,45 +5470,32 @@ Penerima     : ${bendaharaNama}`;
             if (typeof showToast === 'function') {
                 showToast('Menyiapkan file Excel (Ringkasan, Transaksi & Rekap Iuran)...', 'info');
             }
-        
+
             try {
                 const res = await fetch(APPS_SCRIPT_URL, {
                     method: 'POST',
                     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                     body: JSON.stringify(payload)
                 });
-        
+
                 if (!res.ok) {
                     throw new Error(`HTTP ${res.status}`);
                 }
-        
+
                 const json = await res.json();
                 if (json.status !== 'success') {
                     throw new Error(json.message || 'Gagal membuat file Excel di server.');
                 }
-        
+
                 const defaultName =
                     normalizedMode === 'periode' && payload.periodKey
                         ? `Laporan_Kas_${payload.periodKey}.xlsx`
                         : `Laporan_Kas_${normalizedYear}.xlsx`;
-        
-                if (json.base64) {
-                    triggerDownloadFromBase64_(json.base64, json.mimeType, json.fileName || defaultName);
-                } else if (json.downloadUrl) {
-                    const a = document.createElement('a');
-                    a.href = json.downloadUrl;
-                    a.target = '_blank';
-                    a.rel = 'noopener noreferrer';
-                    a.download = json.fileName || defaultName;
-                    document.body.appendChild(a);
-                    a.click();
-                    a.remove();
-                } else {
-                    throw new Error('Respons server tidak menyertakan base64 maupun downloadUrl.');
-                }
-        
+
+                const downloadedName = handleExportExcelResponse_(json, defaultName);
+
                 if (typeof showToast === 'function') {
-                    showToast(`Berhasil mengunduh ${json.fileName || defaultName}`, 'success');
+                    showToast(`Berhasil mengunduh ${downloadedName}`, 'success');
                 }
             } catch (err) {
                 if (typeof showToast === 'function') {
