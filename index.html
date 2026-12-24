@@ -504,7 +504,7 @@
                         </button>
                     </div>
 
-                    <div id="berandaRekeningGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+                    <div id="berandaRekeningGrid" class="grid grid-cols-2 gap-2 sm:gap-3"></div>
                 </div>
 
                 <!-- Charts Section -->
@@ -1760,7 +1760,7 @@
         }
 
         // ================= RENDER KARTU REKENING DI BERANDA (DISENSOR 2 DEPAN & 2 BELAKANG) =================
-        function renderBerandaRekeningCards() {
+            function renderBerandaRekeningCards() {
             const grid = document.getElementById('berandaRekeningGrid');
             if (!grid) return;
 
@@ -1802,16 +1802,16 @@
                 const maskedNo = maskTwoFrontTwoBack(acc.noRek);
                 const maskedName = maskTwoFrontTwoBack(acc.atasNama);
                 return `
-                    <div class="bg-slate-50/70 p-4 rounded-2xl border border-slate-200/80 flex items-center justify-between gap-3 hover:border-brand-200 transition">
-                        <div class="min-w-0">
-                            <div class="flex items-center gap-2">
-                                <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-500">${escapeHtml(acc.label)}</span>
-                                <span class="text-xs font-extrabold ${acc.badgeColor} uppercase truncate">${escapeHtml(acc.bank)}</span>
+                    <div class="bg-slate-50/70 p-2.5 sm:p-4 rounded-2xl border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 hover:border-brand-200 transition min-w-0">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-1 sm:gap-2">
+                                <span class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider px-1.5 sm:px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-500 whitespace-nowrap">${escapeHtml(acc.label)}</span>
+                                <span class="text-[11px] sm:text-xs font-extrabold ${acc.badgeColor} uppercase truncate">${escapeHtml(acc.bank)}</span>
                             </div>
-                            <span class="text-sm sm:text-base font-extrabold font-mono text-slate-900 mt-1.5 block tracking-wide">${escapeHtml(maskedNo)}</span>
-                            <span class="text-xs text-slate-500 block mt-0.5 truncate">a.n. ${escapeHtml(maskedName)}</span>
+                            <span class="text-xs sm:text-base font-extrabold font-mono text-slate-900 mt-1.5 block tracking-wide truncate">${escapeHtml(maskedNo)}</span>
+                            <span class="text-[10px] sm:text-xs text-slate-500 block mt-0.5 truncate">a.n. ${escapeHtml(maskedName)}</span>
                         </div>
-                        <span class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-200/70 text-slate-500 text-[10px] font-semibold" title="Klik Bayar pada tagihan untuk melihat nomor penuh & menyalin">
+                        <span class="self-start sm:self-center shrink-0 inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-slate-200/70 text-slate-500 text-[9px] sm:text-[10px] font-semibold" title="Klik Bayar pada tagihan untuk melihat nomor penuh & menyalin">
                             <i class="fa-solid fa-eye-slash"></i>
                             <span>Disensor</span>
                         </span>
