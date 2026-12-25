@@ -536,18 +536,13 @@
                         </div>
                     </div>
 
-                    <div class="md:col-span-2 bg-white rounded-3xl p-4 sm:p-5 md:p-6 shadow-sm border border-slate-100 flex flex-col">
-                        <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 mb-3">
-                            <div class="flex min-w-0 items-center gap-2">
-                                <i class="fa-solid fa-chart-area shrink-0 text-brand-600"></i>
-                                <h3 class="whitespace-nowrap text-sm sm:text-base font-bold text-slate-800">
-                                    Tren Keuangan <span id="trendYearLabel" class="tabular-nums">2026</span>
-                                </h3>
-                            </div>
-                            <span class="whitespace-nowrap text-[11px] sm:text-xs font-normal text-slate-400">
-                                Pemasukan vs Pengeluaran
+                    <div class="md:col-span-2 bg-white rounded-3xl p-5 md:p-6 shadow-sm border border-slate-100 flex flex-col">
+                        <h3 class="text-base font-bold text-slate-800 mb-3 flex items-center justify-between">
+                            <span class="flex items-center gap-2">
+                                <i class="fa-solid fa-chart-area text-brand-600"></i> Tren Keuangan <span id="trendYearLabel">2026</span>
                             </span>
-                        </div>
+                            <span class="text-xs font-normal text-slate-400">Pemasukan vs Pengeluaran</span>
+                        </h3>
                         <div class="relative flex-1 w-full min-h-[220px]" style="min-height:220px;">
                             <canvas id="lineChart"></canvas>
                         </div>
@@ -3499,9 +3494,9 @@
                         legend: {
                             position: 'top',
                             align: 'end',
-                            labels: { boxWidth: 10, boxHeight: 10, font: { size: 11 } }
+                            labels: { boxWidth: 10, font: { size: 11 } }
                         }
-                    }
+                    },
                     scales: {
                         y: {
                             beginAtZero: true,
