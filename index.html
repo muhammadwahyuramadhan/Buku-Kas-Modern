@@ -3907,77 +3907,118 @@
             ['transaksi', 'anggota', 'kasAwal'].forEach(t => {
                 document.getElementById(`adminSub${t.charAt(0).toUpperCase() + t.slice(1)}`)?.classList.toggle('hidden', t !== tab);
                 const btn = document.getElementById(t === 'transaksi' ? 'subTabTx' : (t === 'anggota' ? 'subTabAnggota' : 'subTabKasAwal'));
-                if (btn) btn.className = t === tab ? 'px-4 py-2 text-xs font-bold rounded-xl bg-brand-600 text-white shadow-sm transition flex items-center gap-2 whitespace-nowrap relative' : 'px-4 py-2 text-xs font-bold rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 transition flex items-center gap-2 whitespace-nowrap relative';
+                if (btn) btn.className = t === tab
+                    ? 'px-4 py-2 text-xs font-bold rounded-xl bg-brand-600 text-white shadow-sm transition flex items-center gap-2 whitespace-nowrap relative'
+                    : 'px-4 py-2 text-xs font-bold rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 transition flex items-center gap-2 whitespace-nowrap relative';
             });
             if (tab === 'kasAwal') { syncAdminKasAwalDisplay(); populateAdminRekeningForm(); syncAdminRekPreview(); updateRealLocalCacheSize(); }
             else if (tab === 'anggota') renderAdminAnggota();
             else renderAdminTransaksi();
         }
+
         function renderAdmin() {
             const pCount = dataAnggota.reduce((acc, m) => acc + (m.periods ? Object.values(m.periods).filter(p => (p.status || p.statusBayar) === 'pending').length : 0), 0);
             const b = document.getElementById('adminPendingBadge');
             if (b) { b.innerText = pCount; b.classList.toggle('hidden', pCount === 0); }
-            renderAdminTransaksi(); renderAdminAnggota(); syncAdminKasAwalDisplay(); syncAdminRekPreview(); updateRealLocalCacheSize();
+            renderAdminTransaksi();
+            renderAdminAnggota();
+            syncAdminKasAwalDisplay();
+            syncAdminRekPreview();
+            updateRealLocalCacheSize();
         }
+
         function renderAdminTransaksi() {
-            const tbody = document.getElementById('transaksiAdminBody'); if (!tbody) return;
+            const tbody = document.getElementById('transaksiAdminBody');
+            if (!tbody) return;
             const list = sortTransaksiTerbaru(dataTransaksi);
-            if (list.length === 0) { tbody.innerHTML = `<tr><td colspan="6" class="text-center py-8 text-slate-400">Belum ada data transaksi.</td></tr>`; return; }
+            if (list.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center py-8 text-slate-400">Belum ada data transaksi.</td></tr>`;
+                return;
+            }
             tbody.innerHTML = list.map(tx => {
                 const isM = tx.tipe === 'pemasukan';
                 return `<tr class="hover:bg-slate-50 transition"><td class="p-3.5 font-medium whitespace-nowrap">${escapeHtml(tx.tanggal || '-')}</td><td class="p-3.5"><span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${isM ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${isM ? 'Masuk' : 'Keluar'}</span></td><td class="p-3.5 font-semibold text-slate-700">${escapeHtml(tx.kategori || '-')}</td><td class="p-3.5 text-slate-500 max-w-xs truncate">${escapeHtml(tx.keterangan || '-')}</td><td class="p-3.5 text-right font-bold whitespace-nowrap ${isM ? 'text-emerald-600' : 'text-rose-600'}">${isM ? '+' : '-'} ${formatRupiah(tx.nominal)}</td><td class="p-3.5 text-center whitespace-nowrap"><button onclick="openModalEditTransaksi('${escapeHtml(tx.id)}')" class="text-amber-600 hover:bg-amber-50 p-1.5 rounded-lg"><i class="fa-solid fa-pen"></i></button><button onclick="deleteTransaksi('${escapeHtml(tx.id)}')" class="text-rose-600 hover:bg-rose-50 p-1.5 rounded-lg"><i class="fa-solid fa-trash"></i></button></td></tr>`;
             }).join('');
         }
+
         function setAdminAnggotaStatusFilter(st) {
             activeAdminMemberStatusFilter = st;
             ['semua', 'belum', 'pending', 'lunas'].forEach(k => {
                 const el = document.getElementById(`btnAdminStatus${k.charAt(0).toUpperCase() + k.slice(1)}`);
-                if (el) el.className = k === st ? 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-bold bg-white text-slate-800 shadow-sm transition whitespace-nowrap' : 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium text-slate-600 hover:text-slate-900 transition whitespace-nowrap';
+                if (el) el.className = k === st
+                    ? 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-bold bg-white text-slate-800 shadow-sm transition whitespace-nowrap'
+                    : 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium text-slate-600 hover:text-slate-900 transition whitespace-nowrap';
             });
             renderAdminAnggota();
         }
+
         function renderAdminAnggota() {
             const container = document.getElementById('anggotaAdminList');
             if (!container) return;
+
             const query = (document.getElementById('searchAdminAnggotaInput')?.value || '').toLowerCase().trim();
             const pk = getAdminTargetPeriodKey();
-            let cS = 0, cB = 0, cP = 0, cL = 0;
+            const shortPeriod = formatPeriodKeyToShort(pk);
 
-            dataAnggota.forEach(m => {
-                const st = (m.periods && m.periods[pk] && (m.periods[pk].status || m.periods[pk].statusBayar)) || 'belum';
+            const members = (Array.isArray(dataAnggota) ? dataAnggota : []).map(m =>
+                (m && m.periods && typeof m.periods === 'object') ? m : normalizeAnggotaItem(m || {})
+            );
+
+            let cS = 0, cB = 0, cP = 0, cL = 0;
+            members.forEach(m => {
+                const pd = (m.periods && m.periods[pk]) ? m.periods[pk] : {};
+                const st = String(pd.status || pd.statusBayar || 'belum').toLowerCase();
                 cS++;
                 if (st === 'lunas') cL++;
                 else if (st === 'pending') cP++;
                 else cB++;
             });
 
-            document.getElementById('adminCountStatusSemua').innerText = cS;
-            document.getElementById('adminCountStatusBelum').innerText = cB;
-            document.getElementById('adminCountStatusPending').innerText = cP;
-            document.getElementById('adminCountStatusLunas').innerText = cL;
+            const setText = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = val; };
+            setText('adminCountStatusSemua', cS);
+            setText('adminCountStatusBelum', cB);
+            setText('adminCountStatusPending', cP);
+            setText('adminCountStatusLunas', cL);
 
-            const filtered = dataAnggota.filter(m => {
-                const st = (m.periods && m.periods[pk] && (m.periods[pk].status || m.periods[pk].statusBayar)) || 'belum';
+            const filtered = members.filter(m => {
+                const pd = (m.periods && m.periods[pk]) ? m.periods[pk] : {};
+                const st = String(pd.status || pd.statusBayar || 'belum').toLowerCase();
                 if (activeAdminMemberStatusFilter !== 'semua' && st !== activeAdminMemberStatusFilter) return false;
-                if (query && !m.nama.toLowerCase().includes(query) && !String(m.noHp || '').includes(query)) return false;
+                if (query) {
+                    const namaMatch = String(m.nama || '').toLowerCase().includes(query);
+                    const hpMatch = String(m.noHp || '').toLowerCase().includes(query);
+                    if (!namaMatch && !hpMatch) return false;
+                }
                 return true;
             });
 
             if (filtered.length === 0) {
-                container.innerHTML = `<div class="col-span-full text-center py-8 text-slate-400 text-xs">Tidak ada anggota untuk filter ini.</div>`;
+                container.innerHTML = `
+                    <div class="col-span-full bg-white border border-slate-200 rounded-2xl text-center py-8 px-4 space-y-2.5">
+                        <p class="text-xs font-semibold text-slate-600">
+                            Tidak ada anggota untuk periode <span class="text-brand-700 font-bold">${escapeHtml(shortPeriod)}</span> dengan filter saat ini.
+                        </p>
+                        <div class="flex items-center justify-center gap-2 flex-wrap">
+                            <button type="button" onclick="setAdminAnggotaStatusFilter('semua')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 transition">
+                                Tampilkan Semua Status
+                            </button>
+                            ${adminAnggotaFilterActive ? `
+                                <button type="button" onclick="clearAdminAnggotaFilter()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+                                    Reset Kalender
+                                </button>` : ''}
+                        </div>
+                    </div>`;
                 return;
             }
 
-            const shortPeriod = formatPeriodKeyToShort(pk);
             const normRek = normalizeInfoRekening(infoRekening);
 
             container.innerHTML = filtered.map(member => {
                 const pd = (member.periods && member.periods[pk]) ? member.periods[pk] : {};
-                const st = pd.status || pd.statusBayar || 'belum';
+                const st = String(pd.status || pd.statusBayar || 'belum').toLowerCase();
                 const buktiUrl = resolveBuktiUrl(getBuktiSource(member.id, pk));
                 const isNon = String(member.statusAktif || 'aktif').toLowerCase() === 'nonaktif';
 
-                // Format Nomor & Template WA sesuai permintaan
                 const waNum = formatWaNumber(member.noHp);
                 const rekLines = [];
                 if (normRek.bank1 || normRek.noRek1) {
@@ -3987,20 +4028,19 @@
                     rekLines.push(`- Rekening 2 (${normRek.bank2 || 'Bank'}): ${normRek.noRek2 || '-'}${normRek.atasNama2 ? ` (a.n. ${normRek.atasNama2})` : ''}`);
                 }
 
-                const memberPin = member.pin || '-'; // Menyesuaikan dengan properti PIN di objek member
-
-                const msg = [
-                  `Halo *${member.nama}*, 👋😊`,
-                  '',
-                  `Sekadar mengingatkan ya, untuk pembayaran iuran kas periode *${shortPeriod}* sebesar *${formatRupiah(member.iuran)}* saat ini belum tercatat lunas.`,
-                  ...(rekLines.length ? ['', 'Pembayaran bisa ditransfer melalui salah satu rekening berikut:', '', ...rekLines] : []),
-                  '',
-                  'Setelah transfer, mohon unggah bukti pembayarannya melalui aplikasi *Buku Kas Modern* ya:',
-                  '',
-                  '*🔗 https://muhammadwahyuramadhan.github.io/Buku-Kas-Modern*',
-                  `🔑 PIN Masuk: *${memberPin}*`,
-                  '',
-                  'Terima kasih banyak atas kerja samanya! 🙏✨'
+                const memberPin = member.pin || '-';
+                const waMsg = [
+                    `Halo *${member.nama}*, 👋😊`,
+                    '',
+                    `Sekadar mengingatkan ya, untuk pembayaran iuran kas periode *${shortPeriod}* sebesar *${formatRupiah(member.iuran)}* saat ini belum tercatat lunas.`,
+                    ...(rekLines.length ? ['', 'Pembayaran bisa ditransfer melalui salah satu rekening berikut:', '', ...rekLines] : []),
+                    '',
+                    'Setelah transfer, mohon unggah bukti pembayarannya melalui aplikasi *Buku Kas Modern* ya:',
+                    '',
+                    '*🔗 https://muhammadwahyuramadhan.github.io/Buku-Kas-Modern*',
+                    `🔑 PIN Masuk: *${memberPin}*`,
+                    '',
+                    'Terima kasih banyak atas kerja samanya! 🙏✨'
                 ].join('\n');
 
                 const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -4019,7 +4059,6 @@
                     ? `<button type="button" onclick="openBuktiLightbox('${escapeJs(member.id)}', '${pk}')" class="bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 font-bold text-[11px] px-2.5 py-1.5 rounded-xl flex items-center gap-1 transition"><i class="fa-regular fa-image"></i> Bukti</button>`
                     : '';
 
-                // Kotak Status Bawah sesuai gambar
                 let statusBoxHtml = '';
                 if (st === 'lunas') {
                     statusBoxHtml = `
@@ -4066,8 +4105,8 @@
                                     <i class="fa-solid fa-check-double text-[11px]"></i> Tandai Lunas
                                 </button>
                                 <a ${waBtnAttr} class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs py-2.5 px-3 rounded-xl shadow-xs transition flex items-center justify-center gap-1.5 whitespace-nowrap">
-                                <i class="fa-brands fa-whatsapp text-sm"></i> Ingatkan WA
-                            </a>
+                                    <i class="fa-brands fa-whatsapp text-sm"></i> Ingatkan WA
+                                </a>
                             </div>
                         </div>`;
                 }
@@ -4104,6 +4143,7 @@
                     </div>`;
             }).join('');
         }
+
         async function verifikasiPembayaran(mId, pk) {
             const m = dataAnggota.find(x => x.id === mId); if (!m) return;
             const prev = JSON.stringify(dataAnggota); const t = new Date().toISOString().split('T')[0];
@@ -4111,6 +4151,7 @@
             await callAppsScriptPost({ action: 'verifikasiPembayaran', anggotaId: mId, periodKey: pk, tanggalBayar: t, nama: m.nama, nominal: m.iuran }, { rollbackFn: () => { dataAnggota = JSON.parse(prev); } });
             showToast(`Tagihan ${m.nama} diterima (Lunas).`, 'success');
         }
+
         async function tandaiLunas(mId, pk) {
             const m = dataAnggota.find(x => x.id === mId); if (!m) return;
             const prev = JSON.stringify(dataAnggota); const t = new Date().toISOString().split('T')[0];
@@ -4118,6 +4159,7 @@
             await callAppsScriptPost({ action: 'tandaiLunas', anggotaId: mId, periodKey: pk, tanggalBayar: t, nama: m.nama, nominal: m.iuran }, { rollbackFn: () => { dataAnggota = JSON.parse(prev); } });
             showToast(`${m.nama} ditandai Lunas.`, 'success');
         }
+
         async function batalLunas(mId, pk) {
             const m = dataAnggota.find(x => x.id === mId); if (!m) return;
             const prev = JSON.stringify(dataAnggota);
@@ -4125,14 +4167,17 @@
             await callAppsScriptPost({ action: 'batalLunas', anggotaId: mId, periodKey: pk }, { rollbackFn: () => { dataAnggota = JSON.parse(prev); } });
             showToast(`Status lunas ${m.nama} dibatalkan.`, 'info');
         }
+
         function openTolakModal(mId, pk) {
             const m = dataAnggota.find(x => x.id === mId); if (!m) return;
             document.getElementById('tolakAnggotaId').value = mId; document.getElementById('tolakPeriodKey').value = pk;
             document.getElementById('tolakNamaAnggota').innerText = m.nama; document.getElementById('tolakPeriodeBadge').innerText = formatPeriodKeyToShort(pk);
             document.getElementById('inputAlasanTolak').value = ''; document.getElementById('tolakModal').classList.remove('hidden');
         }
+
         function closeTolakModal() { document.getElementById('tolakModal').classList.add('hidden'); }
         function setQuickAlasanTolak(txt) { document.getElementById('inputAlasanTolak').value = txt; }
+
         async function submitTolakKonfirmasi(e) {
             e.preventDefault();
             const mId = document.getElementById('tolakAnggotaId').value;
@@ -4165,9 +4210,11 @@
                 showToast('Pengajuan pembayaran ditolak. File bukti tetap tersimpan di DataBase.', 'info');
             });
         }
+
         function openModalTambahTransaksi() { document.getElementById('modalTxTitle').innerText = 'Tambah Transaksi'; document.getElementById('txEditId').value = ''; document.getElementById('txTipe').value = 'pemasukan'; document.getElementById('txTanggal').value = new Date().toISOString().split('T')[0]; document.getElementById('txKategori').value = ''; document.getElementById('txNominal').value = ''; document.getElementById('txKeterangan').value = ''; document.getElementById('transaksiModal').classList.remove('hidden'); }
         function openModalEditTransaksi(id) { const tx = dataTransaksi.find(t => t.id === id); if (!tx) return; document.getElementById('modalTxTitle').innerText = 'Edit Transaksi'; document.getElementById('txEditId').value = tx.id; document.getElementById('txTipe').value = tx.tipe; document.getElementById('txTanggal').value = tx.tanggal; document.getElementById('txKategori').value = tx.kategori; document.getElementById('txNominal').value = tx.nominal; document.getElementById('txKeterangan').value = tx.keterangan || ''; document.getElementById('transaksiModal').classList.remove('hidden'); }
         function closeModalTransaksi() { document.getElementById('transaksiModal').classList.add('hidden'); }
+
         async function handleSaveTransaksi(e) {
             e.preventDefault();
             const editId = document.getElementById('txEditId').value;
@@ -4180,15 +4227,16 @@
                 showToast('Transaksi disimpan!', 'success');
             });
         }
+
         async function deleteTransaksi(id) {
             if (!confirm('Hapus transaksi ini?')) return;
             const prev = JSON.stringify(dataTransaksi); dataTransaksi = dataTransaksi.filter(t => t.id !== id); saveLocalCacheAndRender();
             await callAppsScriptPost({ action: 'deleteTransaksi', id }, { rollbackFn: () => { dataTransaksi = JSON.parse(prev); } });
             showToast('Transaksi dihapus.', 'info');
         }
-        function openTambahAnggotaFromBeranda() {
-        openModalTambahAnggota();
-        }
+
+        function openTambahAnggotaFromBeranda() { openModalTambahAnggota(); }
+
         function openModalTambahAnggota() {
             document.getElementById('modalAnggotaTitle').innerText = 'Tambah Anggota Baru';
             document.getElementById('anggotaEditId').value = '';
@@ -4200,7 +4248,7 @@
             document.getElementById('anggotaStatusAktif').value = 'aktif';
             document.getElementById('anggotaModal').classList.remove('hidden');
         }
-        
+
         function openModalEditAnggota(id) {
             const m = dataAnggota.find(a => a.id === id);
             if (!m) return;
@@ -4214,7 +4262,9 @@
             document.getElementById('anggotaStatusAktif').value = m.statusAktif || 'aktif';
             document.getElementById('anggotaModal').classList.remove('hidden');
         }
+
         function closeModalAnggota() { document.getElementById('anggotaModal').classList.add('hidden'); }
+
         async function handleSaveAnggota(e) {
             e.preventDefault();
             const editId = document.getElementById('anggotaEditId').value;
@@ -4223,39 +4273,34 @@
             if (pin && !/^\d{6}$/.test(pin)) { showToast('PIN anggota harus tepat 6 digit angka!', 'error'); return; }
             const obj = { id: editId || `ANG-${Date.now()}`, nama: document.getElementById('anggotaNama').value.trim(), noHp: document.getElementById('anggotaHp').value.trim(), iuran: parseFloat(document.getElementById('anggotaIuran').value) || 0, tanggalDaftar: document.getElementById('anggotaTanggal').value, statusAktif: document.getElementById('anggotaStatusAktif').value || 'aktif', periods: ex && ex.periods ? ex.periods : {} };
             await withActionLock('save_ang', 'btnSaveAnggota', async () => {
-            const prev = JSON.stringify(dataAnggota);
-        
-            // 1. Optimistic UI: langsung masukkan & render paksa di layar (0ms)
-            if (editId) {
-                const i = dataAnggota.findIndex(a => a.id === editId);
-                if (i !== -1) dataAnggota[i] = obj;
-            } else {
-                dataAnggota.unshift(obj); // Taruh di paling atas agar langsung terlihat
-            }
-        
-            // Pastikan tanggalDaftar tidak membuat anggota tersembunyi oleh filter bulan aktif
-            lastRenderedSnapshotSig = '';
-            closeModalAnggota();
-            saveLocalCacheAndRender({ force: true });
-            showToast('Menyimpan anggota ke DataBase...', 'info');
-        
-            // 2. Kirim ke server di background
-            const res = await callAppsScriptPost(
-                { action: 'saveAnggota', anggota: obj, ...(pin ? { pin } : {}) },
-                { rollbackFn: () => { dataAnggota = JSON.parse(prev); lastRenderedSnapshotSig = ''; saveLocalCacheAndRender({ force: true }); } }
-            );
-        
-            if (res && (res.status === 'ok' || res.status === 'success')) {
-                showToast('Anggota baru berhasil tersimpan!', 'success');
-            }
-        });
+                const prev = JSON.stringify(dataAnggota);
+                if (editId) {
+                    const i = dataAnggota.findIndex(a => a.id === editId);
+                    if (i !== -1) dataAnggota[i] = obj;
+                } else {
+                    dataAnggota.unshift(obj);
+                }
+                lastRenderedSnapshotSig = '';
+                closeModalAnggota();
+                saveLocalCacheAndRender({ force: true });
+                showToast('Menyimpan anggota ke DataBase...', 'info');
+                const res = await callAppsScriptPost(
+                    { action: 'saveAnggota', anggota: obj, ...(pin ? { pin } : {}) },
+                    { rollbackFn: () => { dataAnggota = JSON.parse(prev); lastRenderedSnapshotSig = ''; saveLocalCacheAndRender({ force: true }); } }
+                );
+                if (res && (res.status === 'ok' || res.status === 'success')) {
+                    showToast('Anggota baru berhasil tersimpan!', 'success');
+                }
+            });
         }
+
         async function deleteAnggota(id) {
             if (!confirm('Hapus anggota ini beserta riwayatnya?')) return;
             const prev = JSON.stringify(dataAnggota); dataAnggota = dataAnggota.filter(a => a.id !== id); saveLocalCacheAndRender();
             await callAppsScriptPost({ action: 'deleteAnggota', id }, { rollbackFn: () => { dataAnggota = JSON.parse(prev); } });
             showToast('Anggota dihapus.', 'info');
         }
+
         async function handleSaveKasAwal(e) {
             e.preventDefault();
             const val = parseFloat(document.getElementById('inputKasAwal').value) || 0;
@@ -4265,6 +4310,7 @@
                 showToast('Saldo kas awal disimpan!', 'success');
             });
         }
+
         function syncAdminRekPreview() {
             const norm = normalizeInfoRekening(infoRekening);
             const gv = id => (document.getElementById(id)?.value || '').trim();
@@ -4275,10 +4321,12 @@
             document.getElementById('adminPreviewNoRek2').innerText = gv('inputNoRek2') || norm.noRek2 || '-';
             document.getElementById('adminPreviewAtasNama2').innerText = `a.n. ${gv('inputAtasNama2') || norm.atasNama2 || '-'}`;
         }
+
         function editInfoRekening(idx) {
             document.getElementById('formRekeningCard')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
             document.getElementById(idx === 2 ? 'inputNamaBank2' : 'inputNamaBank1')?.focus();
         }
+
         async function hapusInfoRekening(idx) {
             if (!confirm(`Hapus data Rekening ${idx}?`)) return;
             const prev = { ...infoRekening };
@@ -4289,6 +4337,7 @@
             await callAppsScriptPost({ action: 'deleteMetodePembayaran', index: idx, rekening: infoRekening }, { rollbackFn: () => { infoRekening = prev; populateAdminRekeningForm(); syncAdminRekPreview(); } });
             showToast(`Rekening ${idx} dihapus.`, 'info');
         }
+
         async function handleSaveInfoRekening(e) {
             e.preventDefault();
             const g = id => (document.getElementById(id)?.value || '').trim();
