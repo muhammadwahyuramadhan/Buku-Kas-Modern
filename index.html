@@ -4324,7 +4324,7 @@
                     fetchAllFromSheet(true, true);
                 }
             });
-        }
+    
         function copyNoRek(accountIndex = 1) {
             const norm = normalizeInfoRekening(infoRekening);
             const rawRek = accountIndex === 2 ? norm.noRek2 : norm.noRek1;
@@ -5195,7 +5195,7 @@ Penerima     : ${bendaharaNama}`;
     const normRek = typeof normalizeInfoRekening === 'function'
         ? normalizeInfoRekening(infoRekening)
         : (infoRekening || {});
-    const targetPeriod = periodKey || currentPeriodKey || '';
+    const targetPeriod = periodKey || getCurrentPeriodKey() || '';
     const shortPeriod = typeof formatPeriodKeyToShort === 'function'
         ? formatPeriodKeyToShort(targetPeriod)
         : targetPeriod;
