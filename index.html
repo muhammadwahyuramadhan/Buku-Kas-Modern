@@ -3244,7 +3244,7 @@
                 });
             }
 
-            if (lineChartInstance) {
+                if (lineChartInstance) {
                 lineChartInstance.data.datasets[0].data = mMasuk;
                 lineChartInstance.data.datasets[1].data = mKeluar;
                 lineChartInstance.update('none');
@@ -3254,8 +3254,32 @@
                     data: {
                         labels: monthNames.map(m => m.slice(0, 3)),
                         datasets: [
-                            { label: 'Pemasukan', data: mMasuk, borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.12)', borderWidth: 2.5, pointRadius: 3.5, pointHoverRadius: 5, pointBackgroundColor: '#10b981', tension: 0.35, fill: true },
-                            { label: 'Pengeluaran', data: mKeluar, borderColor: '#f43f5e', backgroundColor: 'rgba(244,63,94,0.08)', borderWidth: 2.5, pointRadius: 3.5, pointHoverRadius: 5, pointBackgroundColor: '#f43f5e', tension: 0.35, fill: true }
+                            {
+                                label: 'Pemasukan',
+                                data: mMasuk,
+                                borderColor: '#10b981',
+                                backgroundColor: 'rgba(16,185,129,0.12)',
+                                borderWidth: 3,
+                                pointRadius: 4.5,
+                                pointHoverRadius: 6,
+                                pointBackgroundColor: '#10b981',
+                                pointBorderColor: '#10b981',
+                                tension: 0,
+                                fill: true
+                            },
+                            {
+                                label: 'Pengeluaran',
+                                data: mKeluar,
+                                borderColor: '#f43f5e',
+                                backgroundColor: 'rgba(244,63,94,0.08)',
+                                borderWidth: 3,
+                                pointRadius: 4.5,
+                                pointHoverRadius: 6,
+                                pointBackgroundColor: '#f43f5e',
+                                pointBorderColor: '#f43f5e',
+                                tension: 0,
+                                fill: true
+                            }
                         ]
                     },
                     options: {
@@ -3267,26 +3291,46 @@
                                 display: true,
                                 position: 'top',
                                 labels: {
-                                    boxWidth: 24,
-                                    boxHeight: 10,
-                                    padding: 14,
-                                    font: { family: 'Inter', size: 11, weight: '600' },
-                                    color: '#64748b'
+                                    boxWidth: 26,
+                                    boxHeight: 11,
+                                    padding: 16,
+                                    font: { family: 'Inter', size: 12, weight: '600' },
+                                    color: '#475569'
+                                }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(ctx) {
+                                        return `${ctx.dataset.label}: ${formatRupiah(ctx.raw)}`;
+                                    }
                                 }
                             }
                         },
                         scales: {
                             x: {
                                 grid: { color: 'rgba(148,163,184,0.18)' },
-                                ticks: { font: { family: 'Inter', size: 10 }, color: '#64748b' }
+                                ticks: {
+                                    autoSkip: false,
+                                    maxRotation: 0,
+                                    minRotation: 0,
+                                    font: { family: 'Inter', size: 10, weight: '500' },
+                                    color: '#64748b'
+                                }
                             },
                             y: {
                                 beginAtZero: true,
+                                suggestedMax: 140000,
                                 grid: { color: 'rgba(148,163,184,0.18)' },
                                 ticks: {
-                                    font: { family: 'Inter', size: 10 },
+                                    stepSize: 20000,
+                                    font: { family: 'Inter', size: 10, weight: '500' },
                                     color: '#64748b',
-                                    callback: function(value) { return value.toLocaleString('id-ID'); }
+                                    callback: function(value) {
+                                        if (value >= 1000000) {
+                                            return 'Rp ' + (value / 1000000).toFixed(value % 1000000 === 0 ? 0 : 1) + 'jt';
+                                        }
+                                        return 'Rp ' + (value / 1000) + 'k';
+                                    }
                                 }
                             }
                         }
