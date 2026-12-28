@@ -3987,13 +3987,18 @@
                     rekLines.push(`- Rekening 2 (${normRek.bank2 || 'Bank'}): ${normRek.noRek2 || '-'}${normRek.atasNama2 ? ` (a.n. ${normRek.atasNama2})` : ''}`);
                 }
 
-                const waMsg = [
-                    `Halo *${member.nama}*,`,
+                const pesan = [
+                    `Halo *${member.nama}*, 👋😊`,
                     '',
-                    `Mengingatkan untuk pembayaran iuran kas periode *${shortPeriod}* sebesar *${formatRupiah(member.iuran)}* belum tercatat lunas.`,
-                    ...(rekLines.length ? ['', 'Pembayaran dapat ditransfer ke:', ...rekLines] : []),
+                    `Sekadar mengingatkan ya, untuk pembayaran iuran kas periode *${shortPeriod}* sebesar *${formatRupiah(member.iuran)}* saat ini belum tercatat lunas.`,
+                    ...(rekLines.length ? ['', 'Pembayaran bisa ditransfer melalui salah satu rekening berikut:', '', ...rekLines] : []),
                     '',
-                    'Setelah transfer, mohon unggah bukti pembayaran melalui aplikasi *Buku Kas Modern*. Terima kasih!'
+                    'Setelah transfer, mohon unggah bukti pembayarannya melalui aplikasi *Buku Kas Modern* ya:',
+                    '',
+                    '*🔗 https://muhammadwahyuramadhan.github.io/Buku-Kas-Modern*',
+                    '🔑 PIN Masuk: *654321*',
+                    '',
+                    'Terima kasih banyak atas kerja samanya! 🙏✨'
                 ].join('\n');
 
                 const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
