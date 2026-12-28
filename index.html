@@ -3111,8 +3111,9 @@
 
             const mMasuk = new Array(12).fill(0);
             const mKeluar = new Array(12).fill(0);
+            let totalTxCount = 0;
 
-            // 1. Hitung dari dataTransaksi berdasarkan Keterangan (fallback ke tanggal)
+            // Hitung murni dari Riwayat Transaksi berdasarkan bulan & tahun di Keterangan (fallback ke tanggal)
             dataTransaksi.forEach(tx => {
                 const parsed = extractPeriodFromTx(tx);
                 if (!parsed || parsed.year !== yearStr) return;
@@ -3121,28 +3122,9 @@
                 if (idx >= 0 && idx < 12) {
                     if (tx.tipe === 'pemasukan') mMasuk[idx] += (Number(tx.nominal) || 0);
                     else mKeluar[idx] += (Number(tx.nominal) || 0);
+                    totalTxCount++; // Setiap 1 baris transaksi dihitung +1
                 }
             });
-
-            // 2. Pastikan iuran anggota yang berstatus LUNAS pada periode YYYY-MM ikut terbaca
-            const mIuranLunas = new Array(12).fill(0);
-            dataAnggota.forEach(member => {
-                if (!member.periods) return;
-                for (let i = 0; i < 12; i++) {
-                    const pk = `${yearStr}-${String(i + 1).padStart(2, '0')}`;
-                    const pData = member.periods[pk];
-                    if (pData && (pData.status === 'lunas' || pData.statusBayar === 'lunas')) {
-                        mIuranLunas[i] += (Number(member.iuran) || 0);
-                    }
-                }
-            });
-
-            // Gunakan nilai terbesar per bulan agar tidak dobel jika sudah ada di dataTransaksi
-            for (let i = 0; i < 12; i++) {
-                if (mIuranLunas[i] > mMasuk[i]) {
-                    mMasuk[i] = mIuranLunas[i];
-                }
-            }
 
             const totalMasuk = mMasuk.reduce((a, b) => a + b, 0);
             const totalKeluar = mKeluar.reduce((a, b) => a + b, 0);
@@ -3151,11 +3133,9 @@
             document.getElementById('distribusiPemasukanVal').innerText = formatRupiah(totalMasuk);
             document.getElementById('distribusiPengeluaranVal').innerText = formatRupiah(totalKeluar);
 
-            // Hitung jumlah bulan/transaksi untuk angka tengah donut chart
-            const activeCount = mMasuk.filter(v => v > 0).length + mKeluar.filter(v => v > 0).length;
+            // Angka di tengah bulatan = total jumlah transaksi di Riwayat Transaksi pada tahun tersebut
             const centerCountEl = document.getElementById('donutCenterCount');
-            if (centerCountEl) centerCountEl.innerText = activeCount || 0;
-
+            if (centerCountEl) centerCountEl.innerText = totalTxCount;
             const legendMasukEl = document.getElementById('distribusiLegendMasuk');
             const legendKeluarEl = document.getElementById('distribusiLegendKeluar');
 
