@@ -485,26 +485,28 @@
                     </div>
                 </div>
 
-                <!-- KARTU REKENING TUJUAN PEMBAYARAN IURAN (BERANDA - NOMOR & NAMA DISENSOR 2 DEPAN & 2 BELAKANG) -->
+                <!-- KARTU REKENING TUJUAN PEMBAYARAN IURAN (BERANDA - TOGGLE MATA LIHAT/SENSOR) -->
                 <div class="bg-white rounded-3xl p-5 md:p-6 shadow-sm border border-slate-100 space-y-4">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex flex-col gap-3">
                         <div class="flex items-start gap-3">
-                            <div class="w-10 h-10 rounded-2xl bg-brand-50 text-brand-600 border border-brand-100 flex items-center justify-center shrink-0">
+                            <div class="w-10 h-10 rounded-full bg-brand-50 text-brand-600 border border-brand-100 flex items-center justify-center shrink-0">
                                 <i class="fa-solid fa-building-columns text-base"></i>
                             </div>
                             <div>
                                 <h3 class="text-base font-bold text-slate-900 leading-snug">Rekening Tujuan Pembayaran Iuran</h3>
-                                <p class="text-xs text-slate-500 mt-0.5">Nomor &amp; nama disensor di beranda. Klik <strong>Cek &amp; Bayar Tagihan</strong> lalu tekan <strong>Bayar</strong> untuk melihat lengkap &amp; menyalin.</p>
+                                <p class="text-xs text-slate-500 mt-0.5 leading-relaxed">Nomor &amp; nama disensor di beranda. Klik <strong>Cek &amp; Bayar Tagihan</strong> lalu tekan <strong>Bayar</strong> untuk melihat lengkap &amp; menyalin.</p>
                             </div>
                         </div>
 
-                        <button type="button" onclick="navigateBerandaSection('tagihan')" class="self-start sm:self-auto inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/90 transition shrink-0">
-                            <i class="fa-solid fa-wallet text-[11px]"></i>
-                            <span>Cek &amp; Bayar Tagihan</span>
-                        </button>
+                        <div class="flex justify-center">
+                            <button type="button" onclick="navigateBerandaSection('tagihan')" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-50 hover:bg-emerald-100 active:scale-95 text-emerald-700 border border-emerald-200/90 transition shrink-0">
+                                <i class="fa-solid fa-wallet text-[11px]"></i>
+                                <span>Cek &amp; Bayar Tagihan</span>
+                            </button>
+                        </div>
                     </div>
 
-                    <div id="berandaRekeningGrid" class="grid grid-cols-2 gap-2 sm:gap-3"></div>
+                    <div id="berandaRekeningGrid" class="grid grid-cols-2 gap-2.5 sm:gap-3"></div>
                 </div>
 
                 <!-- Charts Section -->
@@ -595,29 +597,29 @@
                 </div>
 
                 <!-- Ringkasan Total Nominal Iuran per Status -->
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-4">
-                    <div class="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
-                        <div class="min-w-0">
-                            <span class="text-[11px] font-semibold text-emerald-700 block">Total Sudah Bayar</span>
-                            <span id="nominalStatusLunas" class="text-sm font-extrabold text-emerald-800 tabular-nums block mt-0.5">Rp 0</span>
+                <div class="grid grid-cols-3 gap-2 sm:gap-3 mb-4">
+                    <div class="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-2.5 sm:p-3.5 flex flex-col justify-between gap-2 min-w-0">
+                        <div>
+                            <span class="text-[10px] sm:text-[11px] font-semibold text-emerald-700 block leading-snug">Total Sudah Bayar</span>
+                            <span id="nominalStatusLunas" class="text-xs sm:text-sm font-extrabold text-emerald-800 tabular-nums block mt-1 truncate">Rp 0</span>
                         </div>
-                        <span id="subCountStatusLunas" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 shrink-0 tabular-nums">0 anggota</span>
+                        <span id="subCountStatusLunas" class="self-start text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 shrink-0 tabular-nums">0 anggota</span>
                     </div>
 
-                    <div class="bg-amber-50/70 border border-amber-200/80 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
-                        <div class="min-w-0">
-                            <span class="text-[11px] font-semibold text-amber-800 block">Total Menunggu Konfirmasi</span>
-                            <span id="nominalStatusPending" class="text-sm font-extrabold text-amber-900 tabular-nums block mt-0.5">Rp 0</span>
+                    <div class="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-2.5 sm:p-3.5 flex flex-col justify-between gap-2 min-w-0">
+                        <div>
+                            <span class="text-[10px] sm:text-[11px] font-semibold text-amber-800 block leading-snug">Total Menunggu Konfirmasi</span>
+                            <span id="nominalStatusPending" class="text-xs sm:text-sm font-extrabold text-amber-900 tabular-nums block mt-1 truncate">Rp 0</span>
                         </div>
-                        <span id="subCountStatusPending" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 shrink-0 tabular-nums">0 anggota</span>
+                        <span id="subCountStatusPending" class="self-start text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 shrink-0 tabular-nums">0 anggota</span>
                     </div>
 
-                    <div class="bg-rose-50/70 border border-rose-200/80 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
-                        <div class="min-w-0">
-                            <span class="text-[11px] font-semibold text-rose-700 block">Total Belum Bayar</span>
-                            <span id="nominalStatusBelum" class="text-sm font-extrabold text-rose-800 tabular-nums block mt-0.5">Rp 0</span>
+                    <div class="bg-rose-50/70 border border-rose-200/80 rounded-2xl p-2.5 sm:p-3.5 flex flex-col justify-between gap-2 min-w-0">
+                        <div>
+                            <span class="text-[10px] sm:text-[11px] font-semibold text-rose-700 block leading-snug">Total Belum Bayar</span>
+                            <span id="nominalStatusBelum" class="text-xs sm:text-sm font-extrabold text-rose-800 tabular-nums block mt-1 truncate">Rp 0</span>
                         </div>
-                        <span id="subCountStatusBelum" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 shrink-0 tabular-nums">0 anggota</span>
+                        <span id="subCountStatusBelum" class="self-start text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 shrink-0 tabular-nums">0 anggota</span>
                     </div>
                 </div>
 
@@ -1759,8 +1761,15 @@
             return formatShortMonthYear(y, mIdx);
         }
 
-        // ================= RENDER KARTU REKENING DI BERANDA (DISENSOR 2 DEPAN & 2 BELAKANG) =================
-            function renderBerandaRekeningCards() {
+        // ================= RENDER KARTU REKENING DI BERANDA (TOGGLE MATA LIHAT/SENSOR) =================
+        const rekeningVisibility = { 1: false, 2: false };
+
+        function toggleRekeningVisibility(index) {
+            rekeningVisibility[index] = !rekeningVisibility[index];
+            renderBerandaRekeningCards();
+        }
+
+        function renderBerandaRekeningCards() {
             const grid = document.getElementById('berandaRekeningGrid');
             if (!grid) return;
 
@@ -1770,18 +1779,18 @@
             if (norm.bank1 || norm.noRek1 || norm.atasNama1) {
                 accounts.push({
                     index: 1,
-                    label: 'Rekening 1',
+                    label: 'REK 1',
                     bank: norm.bank1 || 'Bank / E-Wallet',
                     noRek: norm.noRek1 || '-',
                     atasNama: norm.atasNama1 || '-',
-                    badgeColor: 'text-brand-600'
+                    badgeColor: 'text-brand-700'
                 });
             }
 
             if (norm.bank2 || norm.noRek2 || norm.atasNama2) {
                 accounts.push({
                     index: 2,
-                    label: 'Rekening 2',
+                    label: 'REK 2',
                     bank: norm.bank2 || 'Bank / E-Wallet',
                     noRek: norm.noRek2 || '-',
                     atasNama: norm.atasNama2 || '-',
@@ -1799,79 +1808,30 @@
             }
 
             grid.innerHTML = accounts.map(acc => {
-                const maskedNo = maskTwoFrontTwoBack(acc.noRek);
-                const maskedName = maskTwoFrontTwoBack(acc.atasNama);
+                const isVisible = Boolean(rekeningVisibility[acc.index]);
+                const displayNo = isVisible ? acc.noRek : maskTwoFrontTwoBack(acc.noRek);
+                const displayName = isVisible ? acc.atasNama : maskTwoFrontTwoBack(acc.atasNama);
+                const eyeIcon = isVisible ? 'fa-eye' : 'fa-eye-slash';
+                const eyeTitle = isVisible ? 'Sembunyikan (Sensor)' : 'Tampilkan Lengkap';
+
                 return `
-                    <div class="bg-slate-50/70 p-2.5 sm:p-4 rounded-2xl border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 hover:border-brand-200 transition min-w-0">
+                    <div class="bg-slate-50/70 p-2.5 sm:p-4 rounded-2xl border border-slate-200/80 flex items-center justify-between gap-2 hover:border-brand-200 transition min-w-0">
                         <div class="min-w-0 flex-1">
                             <div class="flex flex-wrap items-center gap-1 sm:gap-2">
                                 <span class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider px-1.5 sm:px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-500 whitespace-nowrap">${escapeHtml(acc.label)}</span>
                                 <span class="text-[11px] sm:text-xs font-extrabold ${acc.badgeColor} uppercase truncate">${escapeHtml(acc.bank)}</span>
                             </div>
-                            <span class="text-xs sm:text-base font-extrabold font-mono text-slate-900 mt-1.5 block tracking-wide truncate">${escapeHtml(maskedNo)}</span>
-                            <span class="text-[10px] sm:text-xs text-slate-500 block mt-0.5 truncate">a.n. ${escapeHtml(maskedName)}</span>
+                            <span class="text-xs sm:text-base font-extrabold font-mono text-slate-900 mt-1.5 block tracking-wide truncate">${escapeHtml(displayNo)}</span>
+                            <span class="text-[10px] sm:text-xs text-slate-500 block mt-0.5 truncate">a.n. ${escapeHtml(displayName)}</span>
                         </div>
-                        <span class="self-start sm:self-center shrink-0 inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-slate-200/70 text-slate-500 text-[9px] sm:text-[10px] font-semibold" title="Klik Bayar pada tagihan untuk melihat nomor penuh & menyalin">
-                            <i class="fa-solid fa-eye-slash"></i>
-                            <span>Disensor</span>
-                        </span>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        // ================= RENDER REKENING DI MODAL BAYAR (LENGKAP TANPA SENSOR + TOMBOL SALIN) =================
-        function renderBayarModalRekeningList() {
-            const container = document.getElementById('bayarModalRekeningList');
-            if (!container) return;
-
-            const norm = normalizeInfoRekening(infoRekening);
-            const accounts = [];
-
-            if (norm.bank1 || norm.noRek1 || norm.atasNama1) {
-                accounts.push({
-                    index: 1,
-                    label: 'Rekening 1',
-                    bank: norm.bank1 || 'Belum Diatur Admin',
-                    noRek: norm.noRek1 || '-',
-                    atasNama: norm.atasNama1 || '-',
-                    accent: 'text-brand-600'
-                });
-            }
-
-            if (norm.bank2 || norm.noRek2 || norm.atasNama2) {
-                accounts.push({
-                    index: 2,
-                    label: 'Rekening 2',
-                    bank: norm.bank2 || 'Belum Diatur Admin',
-                    noRek: norm.noRek2 || '-',
-                    atasNama: norm.atasNama2 || '-',
-                    accent: 'text-sky-600'
-                });
-            }
-
-            if (accounts.length === 0) {
-                container.innerHTML = `
-                    <div class="bg-white p-3 rounded-xl border border-slate-200 text-slate-400 text-center">
-                        Rekening belum diatur oleh Admin
-                    </div>
-                `;
-                return;
-            }
-
-            container.innerHTML = accounts.map(acc => {
-                return `
-                    <div class="flex items-center justify-between gap-2 bg-white p-3 rounded-xl border border-slate-200">
-                        <div class="min-w-0">
-                            <div class="flex items-center gap-1.5">
-                                <span class="text-[10px] font-bold text-slate-400 uppercase">${escapeHtml(acc.label)} ·</span>
-                                <span class="text-[11px] font-bold ${acc.accent} uppercase truncate">${escapeHtml(acc.bank)}</span>
-                            </div>
-                            <span class="text-sm font-extrabold font-mono text-slate-900 block mt-0.5 select-all">${escapeHtml(acc.noRek)}</span>
-                            <span class="text-[11px] text-slate-600 font-medium block truncate">a.n. ${escapeHtml(acc.atasNama)}</span>
-                        </div>
-                        <button type="button" onclick="copyNoRek(${acc.index})" class="shrink-0 bg-emerald-50 hover:bg-emerald-100 active:scale-95 text-emerald-700 border border-emerald-200 font-semibold px-3 py-2 rounded-xl transition flex items-center gap-1.5">
-                            <i class="fa-regular fa-copy"></i> Salin
+                        <button
+                            type="button"
+                            onclick="toggleRekeningVisibility(${acc.index})"
+                            aria-label="${eyeTitle}"
+                            title="${eyeTitle}"
+                            class="shrink-0 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-slate-200/70 hover:bg-brand-100 active:scale-95 text-slate-600 hover:text-brand-700 flex items-center justify-center transition"
+                        >
+                            <i class="fa-solid ${eyeIcon} text-[11px] sm:text-xs"></i>
                         </button>
                     </div>
                 `;
