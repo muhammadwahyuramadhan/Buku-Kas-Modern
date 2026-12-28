@@ -4115,6 +4115,33 @@
             resetBuktiDraftUi();
         }
 
+        function formatWaNumberBendahara(rawWa) {
+            let num = String(rawWa || '').replace(/\D/g, '');
+            if (num.startsWith('0')) num = '62' + num.slice(1);
+            return num;
+        }
+
+        function bukaWhatsAppLangsung(waNum, messageText) {
+            if (!waNum) return;
+            const encodedText = encodeURIComponent(messageText);
+            const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+            if (isMobile) {
+                // Langsung buka aplikasi WhatsApp di HP tanpa halaman perantara,
+                // menggunakan elemen <a> agar state/history web Buku Kas Modern tetap aman saat kembali.
+                const a = document.createElement('a');
+                a.href = `whatsapp://send?phone=${waNum}&text=${encodedText}`;
+                a.style.display = 'none';
+                document.body.appendChild(a);
+                a.click();
+                setTimeout(() => a.remove(), 300);
+            } else {
+                // Fallback untuk Desktop/Laptop
+                const webUrl = `https://api.whatsapp.com/send?phone=${waNum}&text=${encodedText}`;
+                window.open(webUrl, '_blank', 'noopener,noreferrer');
+            }
+        }
+
         async function konfirmasiSudahTransfer(memberId, periodKey) {
             const member = dataAnggota.find(m => m.id === memberId);
             if (!member) return;
@@ -4173,7 +4200,9 @@
                     }
                 });
 
+                let finalBuktiUrl = '';
                 if (res && res.buktiUrl && isSafeImageUrl(res.buktiUrl)) {
+                    finalBuktiUrl = res.buktiUrl;
                     member.periods[periodKey].buktiFoto = res.buktiUrl;
                     buktiFotoMemory[`${memberId}_${periodKey}`] = res.buktiUrl;
                     saveLocalCacheAndRender();
@@ -4181,11 +4210,47 @@
                 }
 
                 if (res && (res.status === 'ok' || res.status === 'success')) {
-                    showToast('Bukti tersimpan & konfirmasi terkirim ke Admin!', 'success');
+                    showToast('Bukti tersimpan! Mengarahkan ke WhatsApp Bendahara...', 'success');
+
+                    // Siapkan nomor WA Bendahara
+                    const normRek = normalizeInfoRekening(infoRekening);
+                    const waBendahara = formatWaNumberBendahara(normRek.waBendahara);
+
+                    if (waBendahara) {
+                        const shortPeriod = formatPeriodKeyToShort(periodKey);
+                        const nominalText = formatRupiah(member.iuran);
+                        const buktiLink = finalBuktiUrl || (res.buktiUrl || '(Lihat di Panel Admin)');
+
+                        // Gunakan waToken dari response server jika ada
+                        const confirmUrl = res.waToken
+                            ? `${APPS_SCRIPT_URL}?action=confirmFromWa&waToken=${encodeURIComponent(res.waToken)}`
+                            : `${APPS_SCRIPT_URL}?action=confirmFromWa&anggotaId=${encodeURIComponent(member.id)}&periodKey=${encodeURIComponent(periodKey)}`;
+
+                        const pesanWa = [
+                            '*NOTIFIKASI PEMBAYARAN IURAN KAS*',
+                            '',
+                            'Halo Bendahara, anggota berikut telah mengunggah bukti transfer:',
+                            `• Nama : *${member.nama}*`,
+                            `• Periode : *${shortPeriod}*`,
+                            `• Nominal : *${nominalText}*`,
+                            '• Bukti Transfer :',
+                            buktiLink,
+                            '',
+                            '✅ *Klik link di bawah ini untuk langsung mengonfirmasi LUNAS:*',
+                            confirmUrl,
+                            '',
+                            '_(Jika dana belum masuk, silakan tolak melalui Panel Admin Buku Kas Modern)_'
+                        ].join('\n');
+
+                        setTimeout(() => {
+                            bukaWhatsAppLangsung(waBendahara, pesanWa);
+                        }, 350);
+                    } else {
+                        showToast('No. WA Bendahara belum diatur di menu Admin.', 'info');
+                    }
                 }
             });
         }
-
         function copyNoRek(accountIndex = 1) {
             const norm = normalizeInfoRekening(infoRekening);
             const rawRek = accountIndex === 2 ? norm.noRek2 : norm.noRek1;
