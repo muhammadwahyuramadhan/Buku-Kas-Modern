@@ -4176,111 +4176,123 @@
             return num;
         }
 
-        function bukaWhatsAppLangsung(waNum, messageText) {
-            if (!waNum) return;
-            const encodedText = encodeURIComponent(messageText);
-            const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-
-            if (isMobile) {
-                // Langsung buka aplikasi WhatsApp di HP tanpa halaman perantara,
-                // menggunakan elemen <a> agar state/history web Buku Kas Modern tetap aman saat kembali.
-                const a = document.createElement('a');
-                a.href = `whatsapp://send?phone=${waNum}&text=${encodedText}`;
-                a.style.display = 'none';
-                document.body.appendChild(a);
-                a.click();
-                setTimeout(() => a.remove(), 300);
-            } else {
-                // Fallback untuk Desktop/Laptop
-                const webUrl = `https://api.whatsapp.com/send?phone=${waNum}&text=${encodedText}`;
-                window.open(webUrl, '_blank', 'noopener,noreferrer');
-            }
-        }
-
-        async function konfirmasiSudahTransfer(memberId, periodKey) {
-            const member = dataAnggota.find(m => m.id === memberId);
-            if (!member) return;
-
-            if (!draftBuktiFoto || !draftBuktiFoto.base64) {
-                showToast('Wajib mengunggah foto bukti transfer terlebih dahulu!', 'error');
-                return;
-            }
-
-            await withActionLock(`bayar_${memberId}_${periodKey}`, 'btnKonfirmasiLunasLangsung', async () => {
-                const todayIso = new Date().toISOString().split('T')[0];
-                const btnKonfirmasi = document.getElementById('btnKonfirmasiLunasLangsung');
-                if (btnKonfirmasi) {
-                    btnKonfirmasi.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>Mengunggah bukti ke Google Drive...</span>`;
+        // ================= KONFIGURASI WA & KONFIRMASI BENDAHARA =================
+            const WA_CONFIRM_SCRIPT_URL =
+                'https://script.google.com/macros/s/AKfycbz_gZwuj_omedzH-ca7T2LtAdarsp02XuI1VS-IMpiQ4siTWmLZn2tDR3n4qi1zgzQq0g/exec';
+            
+            function bukaWhatsAppLangsung(waNum, messageText) {
+                const cleanNum = formatWaNumberBendahara(waNum);
+                if (!cleanNum) return false;
+            
+                const encodedText = encodeURIComponent(messageText);
+                const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+            
+                if (isMobile) {
+                    // Masuk langsung ke aplikasi WhatsApp tanpa perantara, menjaga history web tetap utuh
+                    window.location.assign(`whatsapp://send?phone=${cleanNum}&text=${encodedText}`);
+                    return true;
                 }
-
-                const buktiPayload = {
-                    name: draftBuktiFoto.name,
-                    mimeType: draftBuktiFoto.mimeType || 'image/jpeg',
-                    dataUrl: draftBuktiFoto.dataUrl,
-                    base64: draftBuktiFoto.base64,
-                    folderId: TARGET_DRIVE_FOLDER_ID
-                };
-
-                if (!member.periods) member.periods = {};
-                const backupPeriod = member.periods[periodKey] ? { ...member.periods[periodKey] } : null;
-
-                member.periods[periodKey] = {
-                    ...member.periods[periodKey],
-                    status: 'pending',
-                    tanggalDiajukan: todayIso,
-                    alasanTolak: '',
-                    buktiFoto: draftBuktiFoto.dataUrl
-                };
-                buktiFotoMemory[`${memberId}_${periodKey}`] = draftBuktiFoto.dataUrl;
-
-                closeBayarModal();
-                saveLocalCacheAndRender();
-                if (activeRiwayatAnggotaId === memberId) renderRiwayatAnggotaList();
-
-                const res = await callAppsScriptPost({
-                    action: 'ajukanKonfirmasi',
-                    anggotaId: memberId,
-                    periodKey: periodKey,
-                    tanggalDiajukan: todayIso,
-                    folderId: TARGET_DRIVE_FOLDER_ID,
-                    buktiFoto: buktiPayload
-                }, {
-                    rollbackFn: () => {
-                        if (backupPeriod) {
-                            member.periods[periodKey] = backupPeriod;
-                        } else {
-                            delete member.periods[periodKey];
-                        }
-                        delete buktiFotoMemory[`${memberId}_${periodKey}`];
+            
+                const webUrl = `https://wa.me/${cleanNum}?text=${encodedText}`;
+                const win = window.open(webUrl, '_blank', 'noopener,noreferrer');
+                if (!win) {
+                    window.location.assign(webUrl);
+                }
+                return true;
+            }
+            
+            function buildConfirmWaUrl(res, memberId, periodKey) {
+                if (res && typeof res.confirmUrl === 'string' && res.confirmUrl.startsWith('https://')) {
+                    return res.confirmUrl;
+                }
+                const baseUrl = WA_CONFIRM_SCRIPT_URL || APPS_SCRIPT_URL;
+                if (res && res.waToken) {
+                    return `${baseUrl}?action=confirmFromWa&waToken=${encodeURIComponent(res.waToken)}`;
+                }
+                return `${baseUrl}?action=confirmFromWa&anggotaId=${encodeURIComponent(memberId)}&periodKey=${encodeURIComponent(periodKey)}`;
+            }
+            
+            async function konfirmasiSudahTransfer(memberId, periodKey) {
+                const member = dataAnggota.find(m => m.id === memberId);
+                if (!member) return;
+            
+                if (!draftBuktiFoto || !draftBuktiFoto.base64) {
+                    showToast('Wajib mengunggah foto bukti transfer terlebih dahulu!', 'error');
+                    return;
+                }
+            
+                await withActionLock(`bayar_${memberId}_${periodKey}`, 'btnKonfirmasiLunasLangsung', async () => {
+                    const todayIso = new Date().toISOString().split('T')[0];
+                    const btnKonfirmasi = document.getElementById('btnKonfirmasiLunasLangsung');
+                    if (btnKonfirmasi) {
+                        btnKonfirmasi.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>Mengunggah bukti ke Google Drive...</span>`;
                     }
-                });
-
-                let finalBuktiUrl = '';
-                if (res && res.buktiUrl && isSafeImageUrl(res.buktiUrl)) {
-                    finalBuktiUrl = res.buktiUrl;
-                    member.periods[periodKey].buktiFoto = res.buktiUrl;
-                    buktiFotoMemory[`${memberId}_${periodKey}`] = res.buktiUrl;
+            
+                    const buktiPayload = {
+                        name: draftBuktiFoto.name,
+                        mimeType: draftBuktiFoto.mimeType || 'image/jpeg',
+                        dataUrl: draftBuktiFoto.dataUrl,
+                        base64: draftBuktiFoto.base64,
+                        folderId: TARGET_DRIVE_FOLDER_ID
+                    };
+            
+                    if (!member.periods) member.periods = {};
+                    const backupPeriod = member.periods[periodKey] ? { ...member.periods[periodKey] } : null;
+            
+                    member.periods[periodKey] = {
+                        ...member.periods[periodKey],
+                        status: 'pending',
+                        tanggalDiajukan: todayIso,
+                        alasanTolak: '',
+                        buktiFoto: draftBuktiFoto.dataUrl
+                    };
+                    buktiFotoMemory[`${memberId}_${periodKey}`] = draftBuktiFoto.dataUrl;
+            
+                    closeBayarModal();
                     saveLocalCacheAndRender();
                     if (activeRiwayatAnggotaId === memberId) renderRiwayatAnggotaList();
-                }
-
-                if (res && (res.status === 'ok' || res.status === 'success')) {
-                    showToast('Bukti tersimpan! Mengarahkan ke WhatsApp Bendahara...', 'success');
-
-                    // Siapkan nomor WA Bendahara
-                    const normRek = normalizeInfoRekening(infoRekening);
-                    const waBendahara = formatWaNumberBendahara(normRek.waBendahara);
-
-                    if (waBendahara) {
+            
+                    const res = await callAppsScriptPost({
+                        action: 'ajukanKonfirmasi',
+                        anggotaId: memberId,
+                        periodKey: periodKey,
+                        tanggalDiajukan: todayIso,
+                        folderId: TARGET_DRIVE_FOLDER_ID,
+                        buktiFoto: buktiPayload
+                    }, {
+                        rollbackFn: () => {
+                            if (backupPeriod) {
+                                member.periods[periodKey] = backupPeriod;
+                            } else {
+                                delete member.periods[periodKey];
+                            }
+                            delete buktiFotoMemory[`${memberId}_${periodKey}`];
+                        }
+                    });
+            
+                    let finalBuktiUrl = '';
+                    if (res && res.buktiUrl && isSafeImageUrl(res.buktiUrl)) {
+                        finalBuktiUrl = res.buktiUrl;
+                        member.periods[periodKey].buktiFoto = res.buktiUrl;
+                        buktiFotoMemory[`${memberId}_${periodKey}`] = res.buktiUrl;
+                        saveLocalCacheAndRender();
+                        if (activeRiwayatAnggotaId === memberId) renderRiwayatAnggotaList();
+                    }
+            
+                    if (res && (res.status === 'ok' || res.status === 'success')) {
+                        const normRek = normalizeInfoRekening(infoRekening);
+                        const waBendahara = formatWaNumberBendahara(normRek.waBendahara);
+            
+                        if (!waBendahara) {
+                            showToast('Bukti tersimpan, tapi No. WA Bendahara belum diatur di Admin.', 'info');
+                            return;
+                        }
+            
                         const shortPeriod = formatPeriodKeyToShort(periodKey);
                         const nominalText = formatRupiah(member.iuran);
                         const buktiLink = finalBuktiUrl || (res.buktiUrl || '(Lihat di Panel Admin)');
-
-                        // Gunakan waToken dari response server jika ada
-                        const confirmUrl = res.waToken
-                            ? `${APPS_SCRIPT_URL}?action=confirmFromWa&waToken=${encodeURIComponent(res.waToken)}`
-                            : `${APPS_SCRIPT_URL}?action=confirmFromWa&anggotaId=${encodeURIComponent(member.id)}&periodKey=${encodeURIComponent(periodKey)}`;
-
+                        const confirmUrl = buildConfirmWaUrl(res, member.id, periodKey);
+            
                         const pesanWa = [
                             '*NOTIFIKASI PEMBAYARAN IURAN KAS*',
                             '',
@@ -4296,13 +4308,20 @@
                             '',
                             '_(Jika dana belum masuk, silakan tolak melalui Panel Admin Buku Kas Modern)_'
                         ].join('\n');
-
-                        setTimeout(() => {
-                            bukaWhatsAppLangsung(waBendahara, pesanWa);
-                        }, 350);
-                    } else {
-                        showToast('No. WA Bendahara belum diatur di menu Admin.', 'info');
+            
+                        showToast('Tersimpan! Membuka WhatsApp Bendahara...', 'success');
+                        bukaWhatsAppLangsung(waBendahara, pesanWa);
                     }
+                });
+            }
+            
+            // Guard saat user kembali dari WhatsApp ke web Buku Kas Modern agar tidak nyangkut/error
+            window.addEventListener('pageshow', () => {
+                isMutating = false;
+                activeActionLocks.clear();
+                setSyncBadge('idle');
+                if (!document.hidden) {
+                    fetchAllFromSheet(true, true);
                 }
             });
         }
