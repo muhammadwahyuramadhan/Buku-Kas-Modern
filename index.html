@@ -4087,6 +4087,61 @@
             }
         }
 
+        function renderBayarModalRekeningList() {
+            const container = document.getElementById('bayarModalRekeningList');
+            if (!container) return;
+
+            const norm = normalizeInfoRekening(infoRekening);
+            const accounts = [];
+
+            if (norm.bank1 || norm.noRek1 || norm.atasNama1) {
+                accounts.push({
+                    index: 1,
+                    label: 'Rekening 1',
+                    bank: norm.bank1 || 'Bank / E-Wallet',
+                    noRek: norm.noRek1 || '-',
+                    atasNama: norm.atasNama1 || '-',
+                    badgeColor: 'text-brand-700'
+                });
+            }
+
+            if (norm.bank2 || norm.noRek2 || norm.atasNama2) {
+                accounts.push({
+                    index: 2,
+                    label: 'Rekening 2',
+                    bank: norm.bank2 || 'Bank / E-Wallet',
+                    noRek: norm.noRek2 || '-',
+                    atasNama: norm.atasNama2 || '-',
+                    badgeColor: 'text-sky-600'
+                });
+            }
+
+            if (accounts.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center text-slate-400 py-2">
+                        Rekening tujuan pembayaran belum diatur oleh Admin.
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = accounts.map(acc => `
+                <div class="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-[10px] font-bold uppercase text-slate-500">${escapeHtml(acc.label)}</span>
+                            <span class="text-[11px] font-extrabold ${acc.badgeColor} uppercase">${escapeHtml(acc.bank)}</span>
+                        </div>
+                        <div class="text-sm font-extrabold font-mono text-slate-900 mt-0.5 select-all">${escapeHtml(acc.noRek)}</div>
+                        <div class="text-[11px] text-slate-500 truncate">a.n. ${escapeHtml(acc.atasNama)}</div>
+                    </div>
+                    <button type="button" onclick="copyNoRek(${acc.index})" class="shrink-0 bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-semibold px-3 py-1.5 rounded-lg text-[11px] transition flex items-center gap-1">
+                        <i class="fa-regular fa-copy"></i> Salin
+                    </button>
+                </div>
+            `).join('');
+        }
+
         function openBayarModal(memberId, customPeriodKey = null) {
             const member = dataAnggota.find(m => m.id === memberId);
             if (!member) return;
