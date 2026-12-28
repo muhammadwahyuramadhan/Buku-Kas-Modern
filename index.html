@@ -4177,27 +4177,13 @@
         }
 
         // ================= KONFIGURASI WA & KONFIRMASI BENDAHARA =================
-            const WA_CONFIRM_SCRIPT_URL =
-                'https://script.google.com/macros/s/AKfycbz_gZwuj_omedzH-ca7T2LtAdarsp02XuI1VS-IMpiQ4siTWmLZn2tDR3n4qi1zgzQq0g/exec';
-            
+
             function bukaWhatsAppLangsung(waNum, messageText) {
                 const cleanNum = formatWaNumberBendahara(waNum);
                 if (!cleanNum) return false;
             
-                const encodedText = encodeURIComponent(messageText);
-                const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-            
-                if (isMobile) {
-                    // Masuk langsung ke aplikasi WhatsApp tanpa perantara, menjaga history web tetap utuh
-                    window.location.assign(`whatsapp://send?phone=${cleanNum}&text=${encodedText}`);
-                    return true;
-                }
-            
-                const webUrl = `https://wa.me/${cleanNum}?text=${encodedText}`;
-                const win = window.open(webUrl, '_blank', 'noopener,noreferrer');
-                if (!win) {
-                    window.location.assign(webUrl);
-                }
+                const waUrl = `https://wa.me/${cleanNum}?text=${encodeURIComponent(messageText)}`;
+                window.location.href = waUrl; // lebih cepat & minim blokir di HP dibanding window.open
                 return true;
             }
             
@@ -4294,27 +4280,20 @@
                         const confirmUrl = buildConfirmWaUrl(res, member.id, periodKey);
             
                         const pesanWa = [
-                            '*NOTIFIKASI PEMBAYARAN IURAN KAS*',
-                            '',
-                            'Halo Bendahara, anggota berikut telah mengunggah bukti transfer:',
-                            `• Nama : *${member.nama}*`,
-                            `• Periode : *${shortPeriod}*`,
-                            `• Nominal : *${nominalText}*`,
-                            '• Bukti Transfer :',
-                            buktiLink,
-                            '',
-                            '✅ *Klik link di bawah ini untuk langsung mengonfirmasi LUNAS:*',
-                            confirmUrl,
-                            '',
-                            '_(Jika dana belum masuk, silakan tolak melalui Panel Admin Buku Kas Modern)_'
+                            'NOTIFIKASI PEMBAYARAN IURAN KAS',
+                            `Nama : ${member.nama}`,
+                            `Periode : ${shortPeriod}`,
+                            `Nominal : ${nominalText}`,
+                            `Bukti Transfer : ${buktiLink}`,
+                            'Klik link di bawah ini untuk langsung mengonfirmasi LUNAS:',
+                            confirmUrl
                         ].join('\n');
             
                         showToast('Tersimpan! Membuka WhatsApp Bendahara...', 'success');
                         bukaWhatsAppLangsung(waBendahara, pesanWa);
                     }
                 });
-            }
-            
+            }    
             // Guard saat user kembali dari WhatsApp ke web Buku Kas Modern agar tidak nyangkut/error
             window.addEventListener('pageshow', () => {
                 isMutating = false;
