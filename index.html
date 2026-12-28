@@ -3987,18 +3987,20 @@
                     rekLines.push(`- Rekening 2 (${normRek.bank2 || 'Bank'}): ${normRek.noRek2 || '-'}${normRek.atasNama2 ? ` (a.n. ${normRek.atasNama2})` : ''}`);
                 }
 
-                const pesan = [
-                    `Halo *${member.nama}*, 👋😊`,
-                    '',
-                    `Sekadar mengingatkan ya, untuk pembayaran iuran kas periode *${shortPeriod}* sebesar *${formatRupiah(member.iuran)}* saat ini belum tercatat lunas.`,
-                    ...(rekLines.length ? ['', 'Pembayaran bisa ditransfer melalui salah satu rekening berikut:', '', ...rekLines] : []),
-                    '',
-                    'Setelah transfer, mohon unggah bukti pembayarannya melalui aplikasi *Buku Kas Modern* ya:',
-                    '',
-                    '*🔗 https://muhammadwahyuramadhan.github.io/Buku-Kas-Modern*',
-                    '🔑 PIN Masuk: *654321*',
-                    '',
-                    'Terima kasih banyak atas kerja samanya! 🙏✨'
+                const memberPin = member.pin || '-'; // Menyesuaikan dengan properti PIN di objek member
+
+                const msg = [
+                  `Halo *${member.nama}*, 👋😊`,
+                  '',
+                  `Sekadar mengingatkan ya, untuk pembayaran iuran kas periode *${shortPeriod}* sebesar *${formatRupiah(member.iuran)}* saat ini belum tercatat lunas.`,
+                  ...(rekLines.length ? ['', 'Pembayaran bisa ditransfer melalui salah satu rekening berikut:', '', ...rekLines] : []),
+                  '',
+                  'Setelah transfer, mohon unggah bukti pembayarannya melalui aplikasi *Buku Kas Modern* ya:',
+                  '',
+                  '*🔗 https://muhammadwahyuramadhan.github.io/Buku-Kas-Modern*',
+                  `🔑 PIN Masuk: *${memberPin}*`,
+                  '',
+                  'Terima kasih banyak atas kerja samanya! 🙏✨'
                 ].join('\n');
 
                 const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
