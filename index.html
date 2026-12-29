@@ -4355,6 +4355,21 @@
         }
 
         // ================= UNDUH EXCEL (SHEETJS) =================
+        function getPeriodKeysRange(startYear, startMonthIndex, totalMonths = 13) {
+            const keys = [];
+            let y = startYear;
+            let m = startMonthIndex;
+            for (let i = 0; i < totalMonths; i++) {
+                keys.push(`${y}-${String(m + 1).padStart(2, '0')}`);
+                m++;
+                if (m > 11) {
+                    m = 0;
+                    y++;
+                }
+            }
+            return keys;
+        }
+
         function buildExcelFromClientData(mode = 'semua', targetYear = '', targetPeriodKey = '') {
             if (typeof XLSX === 'undefined') {
                 showToast('Library Excel masih dimuat, silakan coba sebentar lagi.', 'error');
@@ -4364,8 +4379,10 @@
             const yearStr = targetYear || String(selectedYear || new Date().getFullYear());
             const pk = targetPeriodKey || getAdminTargetPeriodKey();
 
+            // Sheet 1: Transaksi
             if (mode === 'transaksi' || mode === 'semua') {
-                const txList = sortTransaksiTerbaru(dataTransaksi).filter(t => !targetYear || (t.tanggal || '').startsWith(yearStr));
+                const txList = sortTransaksiTerbaru(dataTransaksi)
+                    .filter(t => !targetYear || (t.tanggal || '').startsWith(yearStr));
                 const txRows = txList.map((t, i) => ({
                     'No': i + 1,
                     'Tanggal': t.tanggal || '-',
@@ -4374,14 +4391,26 @@
                     'Keterangan': t.keterangan || '-',
                     'Nominal (Rp)': Number(t.nominal) || 0
                 }));
-                const wsTx = XLSX.utils.json_to_sheet(txRows.length ? txRows : [{ 'Info': 'Belum ada transaksi' }]);
+                const wsTx = XLSX.utils.json_to_sheet(
+                    txRows.length ? txRows : [{ 'No': '-', 'Tanggal': '-', 'Tipe': '-', 'Kategori': '-', 'Keterangan': 'Belum ada transaksi', 'Nominal (Rp)': 0 }]
+                );
+                wsTx['!cols'] = [
+                    { wch: 5 },   // No
+                    { wch: 13 },  // Tanggal
+                    { wch: 13 },  // Tipe
+                    { wch: 14 },  // Kategori
+                    { wch: 36 },  // Keterangan
+                    { wch: 15 }   // Nominal (Rp)
+                ];
                 XLSX.utils.book_append_sheet(wb, wsTx, 'Transaksi');
             }
 
+            // Sheet 2: Rekap Iuran (13 bulan: Des 2026 s/d Des 2027)
             if (mode === 'rekap' || mode === 'semua') {
                 const startY = Number(pk.split('-')[0]) || selectedYear;
-                const startM = (Number(pk.split('-')[1]) - 1) || selectedMonth;
-                const next12Keys = getNext12PeriodKeys(startY, startM);
+                const startM = Number(pk.split('-')[1]) - 1;
+                const validStartM = isNaN(startM) ? selectedMonth : startM;
+                const periodKeys13 = getPeriodKeysRange(startY, validStartM, 13);
 
                 const rekapRows = dataAnggota.map((m, i) => {
                     const row = {
@@ -4391,14 +4420,27 @@
                         'Iuran (Rp)': Number(m.iuran) || 0,
                         'Status Akun': String(m.statusAktif || 'aktif').toUpperCase()
                     };
-                    next12Keys.forEach(k => {
+                    periodKeys13.forEach(k => {
                         const pd = (m.periods && m.periods[k]) ? m.periods[k] : {};
                         const st = pd.status || pd.statusBayar || 'belum';
-                        row[formatPeriodKeyToShort(k)] = st === 'lunas' ? `LUNAS (${pd.tanggalBayar || '-'})` : (st === 'pending' ? 'MENUNGGU' : 'BELUM');
+                        row[formatPeriodKeyToShort(k)] = st === 'lunas'
+                            ? `LUNAS (${pd.tanggalBayar || '-'})`
+                            : (st === 'pending' ? 'MENUNGGU' : 'BELUM');
                     });
                     return row;
                 });
-                const wsRekap = XLSX.utils.json_to_sheet(rekapRows.length ? rekapRows : [{ 'Info': 'Belum ada data anggota' }]);
+
+                const wsRekap = XLSX.utils.json_to_sheet(
+                    rekapRows.length ? rekapRows : [{ 'Info': 'Belum ada data anggota' }]
+                );
+                wsRekap['!cols'] = [
+                    { wch: 5 },   // No
+                    { wch: 18 },  // Nama Anggota
+                    { wch: 16 },  // No. WA / HP
+                    { wch: 12 },  // Iuran (Rp)
+                    { wch: 13 },  // Status Akun
+                    ...periodKeys13.map(() => ({ wch: 19 })) // Kolom Des 2026 - Des 2027
+                ];
                 XLSX.utils.book_append_sheet(wb, wsRekap, 'Rekap Iuran');
             }
 
