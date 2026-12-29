@@ -1,6 +1,6 @@
 {
   "name": "Buku Kas Modern",
-  "short_name": "Buku Kas",
+  "short_name": "Buku Kas Modern",
   "description": "Pengelolaan Kas & Tagihan Transparan",
   "start_url": "./index.html",
   "scope": "./",
