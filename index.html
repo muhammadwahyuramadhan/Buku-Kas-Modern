@@ -507,25 +507,25 @@
                 </div>
 
                 <!-- KARTU REKENING TUJUAN PEMBAYARAN IURAN -->
-                <div class="bg-white rounded-3xl p-5 md:p-6 shadow-sm border border-slate-100 space-y-4">
-                   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="bg-white rounded-3xl p-4 sm:p-5 md:p-6 shadow-sm border border-slate-100 space-y-3.5 sm:space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div class="flex items-start gap-3">
                             <div class="w-10 h-10 rounded-2xl bg-brand-50 text-brand-600 border border-brand-100 flex items-center justify-center shrink-0">
                                 <i class="fa-solid fa-building-columns text-base"></i>
                             </div>
-                            <div>
-                                <h3 class="text-base font-bold text-slate-900 leading-snug">Rekening Tujuan Pembayaran Iuran</h3>
-                                <p class="text-xs text-slate-500 mt-0.5">Nomor &amp; nama disensor di beranda. Klik <strong>Cek &amp; Bayar Tagihan</strong> lalu tekan <strong>Bayar</strong> untuk melihat lengkap &amp; menyalin.</p>
+                            <div class="min-w-0">
+                                <h3 class="text-[15px] sm:text-base font-bold text-slate-900 leading-snug">Rekening Tujuan Pembayaran Iuran</h3>
+                                <p class="text-[11px] sm:text-xs text-slate-500 mt-0.5 leading-snug">Nomor &amp; nama disensor di beranda. Klik <strong>Cek &amp; Bayar Tagihan</strong> lalu tekan <strong>Bayar</strong> untuk melihat lengkap &amp; menyalin.</p>
                             </div>
                         </div>
 
-                        <button type="button" onclick="navigateBerandaSection('tagihan')" class="self-center sm:self-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/90 transition shrink-0">
+                        <button type="button" onclick="navigateBerandaSection('tagihan')" class="self-center sm:self-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/90 transition shrink-0 shadow-xs">
                             <i class="fa-solid fa-wallet text-[11px]"></i>
                             <span>Cek &amp; Bayar Tagihan</span>
                         </button>
                     </div>
 
-                    <div id="berandaRekeningGrid" class="grid grid-cols-2 gap-2 sm:gap-3"></div>
+                    <div id="berandaRekeningGrid" class="grid grid-cols-2 gap-2.5 sm:gap-3"></div>
                 </div>
 
                 <!-- Charts Section -->
@@ -825,197 +825,209 @@
             </div>
 
             <!-- SUB-TAB 3: SALDO KAS AWAL, REKENING & CACHE -->
-            <div id="adminSubKasAwal" class="hidden space-y-5">
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                    <div class="lg:col-span-5 space-y-4">
-                        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 space-y-3">
-                            <div class="flex items-start justify-between gap-3">
-                                <div>
-                                    <div class="flex items-center gap-2 flex-wrap">
-                                        <h3 class="text-base font-bold text-slate-900">Saldo Kas Awal</h3>
-                                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
-                                            Khusus Catatan Admin
-                                        </span>
+            <div id="adminSubKasAwal" class="hidden space-y-3 sm:space-y-5">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4">
+                    <!-- 2 KOLOM BERDAMPINGAN DI HP (Saldo Kas Awal | Cache Lokal & Sinkronisasi) -->
+                    <div class="lg:col-span-5 grid grid-cols-2 lg:grid-cols-1 gap-2.5 sm:gap-4">
+                        <!-- KARTU SALDO KAS AWAL -->
+                        <div class="bg-white rounded-2xl p-2.5 sm:p-5 shadow-sm border border-slate-100 flex flex-col justify-between gap-2 sm:gap-3 min-w-0">
+                            <div class="space-y-1.5">
+                                <div class="flex items-start justify-between gap-1.5">
+                                    <div class="min-w-0">
+                                        <div class="flex items-center gap-1 flex-wrap">
+                                            <h3 class="text-[11px] sm:text-base font-bold text-slate-900 leading-tight">Saldo Kas Awal</h3>
+                                            <span class="text-[8px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 leading-none">
+                                                Khusus Catatan Admin
+                                            </span>
+                                        </div>
+                                        <p class="text-[8.5px] sm:text-xs text-slate-500 mt-1 leading-tight sm:leading-normal">
+                                            Tersimpan di DataBase khusus panel Admin dan tidak ikut dijumlahkan ke Total Kas Saat Ini di Beranda.
+                                        </p>
                                     </div>
-                                    <p class="text-xs text-slate-500 mt-0.5">Tersimpan di DataBase khusus panel Admin dan tidak ikut dijumlahkan ke Total Kas Saat Ini di Beranda.</p>
-                                </div>
-                                <div class="w-10 h-10 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0 border border-brand-100">
-                                    <i class="fa-solid fa-vault text-base"></i>
+                                    <div class="w-6 h-6 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0 border border-brand-100">
+                                        <i class="fa-solid fa-vault text-[10px] sm:text-base"></i>
+                                    </div>
                                 </div>
                             </div>
-                            <form onsubmit="handleSaveKasAwal(event)" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
-                                <input type="number" id="inputKasAwal" min="0" step="100" required placeholder="0" class="flex-1 px-3 py-2 text-xs font-bold rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500">
-                                <button type="submit" id="btnSimpanKasAwal" class="bg-brand-600 hover:bg-brand-700 active:scale-95 text-white font-semibold text-xs px-4 py-2.5 rounded-xl shadow-sm transition whitespace-nowrap">
+                            <form onsubmit="handleSaveKasAwal(event)" class="flex flex-col gap-1.5 sm:gap-2">
+                                <input type="number" id="inputKasAwal" min="0" step="100" required placeholder="0" class="w-full px-2 sm:px-3 py-1.5 sm:py-2 text-[10px] sm:text-xs font-bold rounded-lg sm:rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                <button type="submit" id="btnSimpanKasAwal" class="w-full bg-brand-600 hover:bg-brand-700 active:scale-95 text-white font-semibold text-[9.5px] sm:text-xs py-1.5 sm:py-2.5 px-2 rounded-lg sm:rounded-xl shadow-sm transition whitespace-nowrap">
                                     Simpan Saldo Awal
                                 </button>
                             </form>
-                            <div class="bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2 flex items-center justify-between text-[11px]">
-                                <span class="text-slate-500">Tersimpan di DataBase:</span>
-                                <span id="adminSavedKasAwalDisplay" class="font-extrabold text-slate-800 font-mono tabular-nums">Rp 0</span>
+                            <div class="bg-slate-50 border border-slate-200/80 rounded-lg sm:rounded-xl px-2 sm:px-3 py-1.5 sm:py-2 flex items-center justify-between gap-1 text-[8.5px] sm:text-[11px]">
+                                <span class="text-slate-500 truncate">Tersimpan di DataBase:</span>
+                                <span id="adminSavedKasAwalDisplay" class="font-extrabold text-slate-800 font-mono tabular-nums shrink-0">Rp 0</span>
                             </div>
                         </div>
 
-                        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 flex flex-col justify-between space-y-4">
-                            <div class="space-y-3">
-                                <div class="flex items-start justify-between gap-3">
-                                    <div>
-                                        <h3 class="text-base font-bold text-slate-900">Cache Lokal & Sinkronisasi</h3>
-                                        <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+                        <!-- KARTU CACHE LOKAL & SINKRONISASI -->
+                        <div class="bg-white rounded-2xl p-2.5 sm:p-5 shadow-sm border border-slate-100 flex flex-col justify-between gap-2 sm:gap-4 min-w-0">
+                            <div class="space-y-1.5 sm:space-y-3">
+                                <div class="flex items-start justify-between gap-1.5">
+                                    <div class="min-w-0">
+                                        <h3 class="text-[11px] sm:text-base font-bold text-slate-900 leading-tight">Cache Lokal &amp; Sinkronisasi</h3>
+                                        <p class="text-[8.5px] sm:text-xs text-slate-500 mt-1 leading-tight sm:leading-relaxed">
                                             Bersihkan cache lokal browser untuk menghapus sisa penyimpanan sementara, atau tarik ulang data terbaru dari server.
                                         </p>
                                     </div>
-                                    <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 border border-rose-100">
-                                        <i class="fa-solid fa-broom text-base"></i>
+                                    <div class="w-6 h-6 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 border border-rose-100">
+                                        <i class="fa-solid fa-broom text-[10px] sm:text-base"></i>
                                     </div>
                                 </div>
 
-                                <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 flex items-center justify-between gap-2">
-                                    <span class="text-xs text-slate-600 font-medium">Ukuran cache lokal saat ini:</span>
-                                    <span id="realLocalCacheSizeDisplay" class="text-xs font-extrabold text-brand-700 bg-brand-50 border border-brand-200 px-2.5 py-1 rounded-lg font-mono tabular-nums">Menghitung...</span>
+                                <div class="bg-slate-50 border border-slate-200/80 rounded-lg sm:rounded-xl p-1.5 sm:p-3.5 flex items-center justify-between gap-1">
+                                    <span class="text-[8.5px] sm:text-xs text-slate-600 font-medium truncate">Ukuran cache lokal saat ini:</span>
+                                    <span id="realLocalCacheSizeDisplay" class="text-[8.5px] sm:text-xs font-extrabold text-brand-700 bg-brand-50 border border-brand-200 px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-md sm:rounded-lg font-mono tabular-nums shrink-0">0 KB</span>
                                 </div>
                             </div>
 
-                            <div class="pt-1 space-y-2">
-                                <button type="button" id="btnClearLocalCache" onclick="bersihkanCacheLokal()" class="w-full bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-semibold text-xs py-2.5 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
-                                    <i class="fa-solid fa-trash-can"></i>
+                            <div class="space-y-1.5 sm:space-y-2">
+                                <button type="button" id="btnClearLocalCache" onclick="bersihkanCacheLokal()" class="w-full bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-semibold text-[9px] sm:text-xs py-1.5 sm:py-2.5 px-2 rounded-lg sm:rounded-xl shadow-sm transition flex items-center justify-center gap-1 sm:gap-2 whitespace-nowrap">
+                                    <i class="fa-solid fa-trash-can text-[9px] sm:text-xs"></i>
                                     <span>Bersihkan Cache Lokal</span>
                                 </button>
-                                <button type="button" id="btnReloadServerData" onclick="muatUlangDariDataBase()" class="w-full bg-slate-800 hover:bg-slate-900 active:scale-95 text-white font-semibold text-xs py-2.5 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
-                                    <i class="fa-solid fa-cloud-arrow-down"></i>
+                                <button type="button" id="btnReloadServerData" onclick="muatUlangDariDataBase()" class="w-full bg-slate-800 hover:bg-slate-900 active:scale-95 text-white font-semibold text-[8.5px] sm:text-xs py-1.5 sm:py-2.5 px-2 rounded-lg sm:rounded-xl shadow-sm transition flex items-center justify-center gap-1 sm:gap-2 whitespace-nowrap">
+                                    <i class="fa-solid fa-cloud-arrow-down text-[9px] sm:text-xs"></i>
                                     <span>Muat Ulang Data dari DataBase</span>
                                 </button>
                             </div>
                         </div>
                     </div>
 
-                    <div id="formRekeningCard" class="lg:col-span-7 bg-white rounded-2xl p-5 shadow-sm border border-slate-100 transition">
-                        <div class="flex items-center justify-between gap-2 mb-1">
-                            <h3 class="text-base font-bold text-slate-900">Kelola Rekening Tujuan Pembayaran (Maks. 2 Rekening)</h3>
-                            <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-brand-50 text-brand-700 border border-brand-200">
+                    <!-- KARTU KELOLA REKENING TUJUAN PEMBAYARAN -->
+                    <div id="formRekeningCard" class="lg:col-span-7 bg-white rounded-2xl p-3 sm:p-5 shadow-sm border border-slate-100 transition">
+                        <div class="flex items-start justify-between gap-2 mb-1">
+                            <h3 class="text-xs sm:text-base font-bold text-slate-900 leading-snug">Kelola Rekening Tujuan Pembayaran (Maks. 2 Rekening)</h3>
+                            <span class="shrink-0 text-[8.5px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-50 text-brand-700 border border-brand-200 leading-tight text-right">
                                 DataBase Metode Pembayaran
                             </span>
                         </div>
-                        <p class="text-xs text-slate-500 mb-4">Nomor &amp; nama rekening otomatis disensor bintang pada tampilan Beranda publik (2 karakter depan &amp; 2 belakang), dan tampil penuh saat klik <strong>Bayar</strong>.</p>
+                        <p class="text-[9.5px] sm:text-xs text-slate-500 mb-3 sm:mb-4 leading-snug">Nomor &amp; nama rekening otomatis disensor bintang pada tampilan Beranda publik (2 karakter depan &amp; 2 belakang), dan tampil penuh saat klik <strong>Bayar</strong>.</p>
 
-                        <form id="formInfoRekening" onsubmit="handleSaveInfoRekening(event)" class="space-y-4">
-                            <div class="bg-slate-50/80 border border-slate-200/90 rounded-2xl p-3.5 space-y-3">
+                        <form id="formInfoRekening" onsubmit="handleSaveInfoRekening(event)" class="space-y-2.5 sm:space-y-4">
+                            <!-- REKENING 1 (3 KOLOM SEJAJAR DI HP) -->
+                            <div class="bg-slate-50/80 border border-slate-200/90 rounded-2xl p-2.5 sm:p-3.5 space-y-2 sm:space-y-3">
                                 <div class="flex items-center justify-between">
-                                    <span class="text-xs font-extrabold text-brand-700 uppercase tracking-wider flex items-center gap-1.5">
-                                        <span class="w-5 h-5 rounded-full bg-brand-600 text-white text-[10px] inline-flex items-center justify-center font-bold">1</span>
+                                    <span class="text-[10px] sm:text-xs font-extrabold text-brand-700 uppercase tracking-wider flex items-center gap-1.5">
+                                        <span class="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-brand-600 text-white text-[9px] sm:text-[10px] inline-flex items-center justify-center font-bold">1</span>
                                         Rekening 1 (Utama)
                                     </span>
                                 </div>
-                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                                    <div>
-                                        <label class="block text-[11px] font-semibold text-slate-700 mb-1">Bank / E-Wallet</label>
-                                        <input type="text" id="inputNamaBank1" oninput="syncAdminRekPreview()" required placeholder="Contoh: SeaBank / BCA" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                <div class="grid grid-cols-3 gap-1.5 sm:gap-2.5">
+                                    <div class="min-w-0">
+                                        <label class="block text-[9.5px] sm:text-[11px] font-semibold text-slate-700 mb-0.5 sm:mb-1 truncate">Bank / E-Wallet</label>
+                                        <input type="text" id="inputNamaBank1" oninput="syncAdminRekPreview()" required placeholder="BNI / BCA" class="w-full px-2 sm:px-3 py-1.5 sm:py-2 text-[10px] sm:text-xs rounded-lg sm:rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
                                     </div>
-                                    <div>
-                                        <label class="block text-[11px] font-semibold text-slate-700 mb-1">Nomor Rekening</label>
-                                        <input type="text" id="inputNoRek1" oninput="syncAdminRekPreview()" required placeholder="901258597398" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 font-mono">
+                                    <div class="min-w-0">
+                                        <label class="block text-[9.5px] sm:text-[11px] font-semibold text-slate-700 mb-0.5 sm:mb-1 truncate">Nomor Rekening</label>
+                                        <input type="text" id="inputNoRek1" oninput="syncAdminRekPreview()" required placeholder="901258597398" class="w-full px-2 sm:px-3 py-1.5 sm:py-2 text-[10px] sm:text-xs rounded-lg sm:rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 font-mono">
                                     </div>
-                                    <div>
-                                        <label class="block text-[11px] font-semibold text-slate-700 mb-1">Atas Nama</label>
-                                        <input type="text" id="inputAtasNama1" oninput="syncAdminRekPreview()" required placeholder="Nama Pemilik Rekening" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                    <div class="min-w-0">
+                                        <label class="block text-[9.5px] sm:text-[11px] font-semibold text-slate-700 mb-0.5 sm:mb-1 truncate">Atas Nama</label>
+                                        <input type="text" id="inputAtasNama1" oninput="syncAdminRekPreview()" required placeholder="Nama Pemilik" class="w-full px-2 sm:px-3 py-1.5 sm:py-2 text-[10px] sm:text-xs rounded-lg sm:rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
                                     </div>
                                 </div>
                             </div>
 
-                            <div class="bg-slate-50/80 border border-slate-200/90 rounded-2xl p-3.5 space-y-3">
-                                <div class="flex items-center justify-between">
-                                    <span class="text-xs font-extrabold text-sky-700 uppercase tracking-wider flex items-center gap-1.5">
-                                        <span class="w-5 h-5 rounded-full bg-sky-600 text-white text-[10px] inline-flex items-center justify-center font-bold">2</span>
-                                        Rekening 2 (Alternatif / Opsional)
+                            <!-- REKENING 2 (3 KOLOM SEJAJAR DI HP) -->
+                            <div class="bg-slate-50/80 border border-slate-200/90 rounded-2xl p-2.5 sm:p-3.5 space-y-2 sm:space-y-3">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-[10px] sm:text-xs font-extrabold text-sky-700 uppercase tracking-wider flex items-center gap-1.5 truncate">
+                                        <span class="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-sky-600 text-white text-[9px] sm:text-[10px] inline-flex items-center justify-center font-bold shrink-0">2</span>
+                                        <span class="truncate">Rekening 2 (Alternatif / Opsional)</span>
                                     </span>
-                                    <span class="text-[10px] text-slate-400">Kosongkan jika hanya 1 rekening</span>
+                                    <span class="text-[8.5px] sm:text-[10px] text-slate-400 shrink-0">Kosongkan jika hanya 1 rekening</span>
                                 </div>
-                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                                    <div>
-                                        <label class="block text-[11px] font-semibold text-slate-700 mb-1">Bank / E-Wallet</label>
-                                        <input type="text" id="inputNamaBank2" oninput="syncAdminRekPreview()" placeholder="Contoh: DANA / Mandiri" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                <div class="grid grid-cols-3 gap-1.5 sm:gap-2.5">
+                                    <div class="min-w-0">
+                                        <label class="block text-[9.5px] sm:text-[11px] font-semibold text-slate-700 mb-0.5 sm:mb-1 truncate">Bank / E-Wallet</label>
+                                        <input type="text" id="inputNamaBank2" oninput="syncAdminRekPreview()" placeholder="Dana / Mandiri" class="w-full px-2 sm:px-3 py-1.5 sm:py-2 text-[10px] sm:text-xs rounded-lg sm:rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
                                     </div>
-                                    <div>
-                                        <label class="block text-[11px] font-semibold text-slate-700 mb-1">Nomor Rekening</label>
-                                        <input type="text" id="inputNoRek2" oninput="syncAdminRekPreview()" placeholder="081234567890" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 font-mono">
+                                    <div class="min-w-0">
+                                        <label class="block text-[9.5px] sm:text-[11px] font-semibold text-slate-700 mb-0.5 sm:mb-1 truncate">Nomor Rekening</label>
+                                        <input type="text" id="inputNoRek2" oninput="syncAdminRekPreview()" placeholder="081234567890" class="w-full px-2 sm:px-3 py-1.5 sm:py-2 text-[10px] sm:text-xs rounded-lg sm:rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 font-mono">
                                     </div>
-                                    <div>
-                                        <label class="block text-[11px] font-semibold text-slate-700 mb-1">Atas Nama</label>
-                                        <input type="text" id="inputAtasNama2" oninput="syncAdminRekPreview()" placeholder="Nama Pemilik Rekening" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                    <div class="min-w-0">
+                                        <label class="block text-[9.5px] sm:text-[11px] font-semibold text-slate-700 mb-0.5 sm:mb-1 truncate">Atas Nama</label>
+                                        <input type="text" id="inputAtasNama2" oninput="syncAdminRekPreview()" placeholder="Nama Pemilik" class="w-full px-2 sm:px-3 py-1.5 sm:py-2 text-[10px] sm:text-xs rounded-lg sm:rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
                                     </div>
                                 </div>
                             </div>
 
                             <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">No. WhatsApp Bendahara (Format: 628...)</label>
-                                <input type="text" id="inputWaBendahara" required placeholder="6281234567890" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500 font-mono">
+                                <label class="block text-[10px] sm:text-xs font-semibold text-slate-700 mb-0.5 sm:mb-1">No. WhatsApp Bendahara (Format: 628...)</label>
+                                <input type="text" id="inputWaBendahara" required placeholder="6281234567890" class="w-full px-2.5 sm:px-3 py-1.5 sm:py-2 text-[10px] sm:text-xs rounded-lg sm:rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500 font-mono">
                             </div>
 
-                            <button type="submit" id="btnSimpanRekening" class="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-semibold text-xs py-2.5 rounded-xl shadow-md transition">
+                            <button type="submit" id="btnSimpanRekening" class="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-semibold text-[11px] sm:text-xs py-2 sm:py-2.5 rounded-xl shadow-md transition">
                                 Simpan Info Rekening (1 &amp; 2)
                             </button>
                         </form>
                     </div>
                 </div>
 
-                <!-- PRATINJAU REKENING BENDAHARA -->
-                <div class="bg-white border border-slate-200/90 rounded-3xl p-5 md:p-6 space-y-4 shadow-sm">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-                        <div class="flex items-start gap-3">
-                            <div class="w-10 h-10 rounded-2xl bg-brand-50 text-brand-600 border border-brand-100 flex items-center justify-center shrink-0">
-                                <i class="fa-solid fa-building-columns text-base"></i>
+                <!-- PRATINJAU REKENING BENDAHARA (2 KOLOM SEJAJAR DI HP) -->
+                <div class="bg-white border border-slate-200/90 rounded-2xl sm:rounded-3xl p-3 sm:p-5 md:p-6 space-y-2.5 sm:space-y-4 shadow-sm">
+                    <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5 sm:pb-4">
+                        <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+                            <div class="w-7 h-7 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-brand-50 text-brand-600 border border-brand-100 flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-building-columns text-xs sm:text-base"></i>
                             </div>
-                            <div>
-                                <h4 class="font-bold text-slate-900 text-sm md:text-base">Rekening Tujuan Pembayaran Iuran</h4>
-                                <p class="text-xs text-slate-500 mt-0.5">Transfer iuran kas ke salah satu rekening resmi bendahara di bawah ini</p>
+                            <div class="min-w-0">
+                                <h4 class="font-bold text-slate-900 text-[11px] sm:text-sm md:text-base truncate">Rekening Tujuan Pembayaran Iuran</h4>
+                                <p class="text-[8.5px] sm:text-xs text-slate-500 truncate">Transfer iuran kas ke salah satu rekening resmi bendahara di bawah ini</p>
                             </div>
                         </div>
-                        <button type="button" onclick="switchAdminSubTab('anggota')" class="self-start sm:self-auto inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition shrink-0">
-                            <i class="fa-solid fa-wallet text-[11px]"></i>
+                        <button type="button" onclick="switchAdminSubTab('anggota')" class="shrink-0 inline-flex items-center gap-1 px-2 sm:px-3.5 py-1 sm:py-2 rounded-lg sm:rounded-xl text-[9px] sm:text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition whitespace-nowrap">
+                            <i class="fa-solid fa-wallet text-[9px] sm:text-[11px]"></i>
                             <span>Cek &amp; Bayar Tagihan</span>
                         </button>
                     </div>
 
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div class="bg-slate-50/70 p-4 rounded-2xl border border-slate-200/90 flex flex-col justify-between gap-3">
-                            <div class="space-y-1">
-                                <div class="flex items-center justify-between gap-2">
-                                    <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Rekening 1</span>
-                                    <span id="adminPreviewBank1" class="text-xs font-extrabold text-brand-600 uppercase">-</span>
+                    <div class="grid grid-cols-2 gap-2 sm:gap-4">
+                        <!-- PREVIEW REKENING 1 -->
+                        <div class="bg-slate-50/70 p-2 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200/90 flex flex-col justify-between gap-2 sm:gap-3 min-w-0">
+                            <div class="space-y-0.5 sm:space-y-1 min-w-0">
+                                <div class="flex items-center justify-between gap-1">
+                                    <span class="text-[8.5px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Rekening 1</span>
+                                    <span id="adminPreviewBank1" class="shrink-0">-</span>
                                 </div>
-                                <span id="adminPreviewNoRek1" class="text-base font-extrabold font-mono text-slate-900 block tracking-tight">-</span>
-                                <span id="adminPreviewAtasNama1" class="text-xs text-slate-600 font-medium block">a.n. -</span>
+                                <span id="adminPreviewNoRek1" class="text-[10.5px] sm:text-base font-extrabold font-mono text-slate-900 block tracking-tight truncate">-</span>
+                                <span id="adminPreviewAtasNama1" class="text-[8.5px] sm:text-xs text-slate-600 font-medium block truncate">a.n. -</span>
                             </div>
-                            <div class="flex items-center justify-end gap-1.5 pt-2.5 border-t border-slate-200/70">
-                                <button type="button" onclick="editInfoRekening(1)" class="bg-amber-50 hover:bg-amber-100 active:scale-95 text-amber-700 border border-amber-200/80 font-semibold text-xs px-3 py-1.5 rounded-xl transition flex items-center gap-1.5">
-                                    <i class="fa-solid fa-pen text-[11px]"></i> Edit
+                            <div class="flex items-center justify-end gap-1 sm:gap-1.5 pt-1.5 sm:pt-2.5 border-t border-slate-200/70">
+                                <button type="button" onclick="editInfoRekening(1)" class="bg-amber-50 hover:bg-amber-100 active:scale-95 text-amber-700 border border-amber-200/80 font-semibold text-[8.5px] sm:text-xs px-1.5 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl transition flex items-center gap-0.5 sm:gap-1.5">
+                                    <i class="fa-solid fa-pen text-[8px] sm:text-[11px]"></i> Edit
                                 </button>
-                                <button type="button" onclick="hapusInfoRekening(1)" class="bg-rose-50 hover:bg-rose-100 active:scale-95 text-rose-600 border border-rose-200/80 font-semibold text-xs px-3 py-1.5 rounded-xl transition flex items-center gap-1.5">
-                                    <i class="fa-solid fa-trash text-[11px]"></i> Hapus
+                                <button type="button" onclick="hapusInfoRekening(1)" class="bg-rose-50 hover:bg-rose-100 active:scale-95 text-rose-600 border border-rose-200/80 font-semibold text-[8.5px] sm:text-xs px-1.5 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl transition flex items-center gap-0.5 sm:gap-1.5">
+                                    <i class="fa-solid fa-trash text-[8px] sm:text-[11px]"></i> Hapus
                                 </button>
-                                <button type="button" onclick="copyNoRek(1)" class="bg-white hover:bg-slate-100 active:scale-95 text-slate-700 border border-slate-200 font-semibold text-xs px-3 py-1.5 rounded-xl transition flex items-center gap-1.5">
-                                    <i class="fa-regular fa-copy text-[11px]"></i> Salin
+                                <button type="button" onclick="copyNoRek(1)" class="bg-white hover:bg-slate-100 active:scale-95 text-slate-700 border border-slate-200 font-semibold text-[8.5px] sm:text-xs px-1.5 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl transition flex items-center gap-0.5 sm:gap-1.5">
+                                    <i class="fa-regular fa-copy text-[8px] sm:text-[11px]"></i> Salin
                                 </button>
                             </div>
                         </div>
 
-                        <div class="bg-slate-50/70 p-4 rounded-2xl border border-slate-200/90 flex flex-col justify-between gap-3">
-                            <div class="space-y-1">
-                                <div class="flex items-center justify-between gap-2">
-                                    <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Rekening 2</span>
-                                    <span id="adminPreviewBank2" class="text-xs font-extrabold text-sky-600 uppercase">-</span>
+                        <!-- PREVIEW REKENING 2 -->
+                        <div class="bg-slate-50/70 p-2 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200/90 flex flex-col justify-between gap-2 sm:gap-3 min-w-0">
+                            <div class="space-y-0.5 sm:space-y-1 min-w-0">
+                                <div class="flex items-center justify-between gap-1">
+                                    <span class="text-[8.5px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Rekening 2</span>
+                                    <span id="adminPreviewBank2" class="shrink-0">-</span>
                                 </div>
-                                <span id="adminPreviewNoRek2" class="text-base font-extrabold font-mono text-slate-900 block tracking-tight">-</span>
-                                <span id="adminPreviewAtasNama2" class="text-xs text-slate-600 font-medium block">a.n. -</span>
+                                <span id="adminPreviewNoRek2" class="text-[10.5px] sm:text-base font-extrabold font-mono text-slate-900 block tracking-tight truncate">-</span>
+                                <span id="adminPreviewAtasNama2" class="text-[8.5px] sm:text-xs text-slate-600 font-medium block truncate">a.n. -</span>
                             </div>
-                            <div class="flex items-center justify-end gap-1.5 pt-2.5 border-t border-slate-200/70">
-                                <button type="button" onclick="editInfoRekening(2)" class="bg-amber-50 hover:bg-amber-100 active:scale-95 text-amber-700 border border-amber-200/80 font-semibold text-xs px-3 py-1.5 rounded-xl transition flex items-center gap-1.5">
-                                    <i class="fa-solid fa-pen text-[11px]"></i> Edit
+                            <div class="flex items-center justify-end gap-1 sm:gap-1.5 pt-1.5 sm:pt-2.5 border-t border-slate-200/70">
+                                <button type="button" onclick="editInfoRekening(2)" class="bg-amber-50 hover:bg-amber-100 active:scale-95 text-amber-700 border border-amber-200/80 font-semibold text-[8.5px] sm:text-xs px-1.5 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl transition flex items-center gap-0.5 sm:gap-1.5">
+                                    <i class="fa-solid fa-pen text-[8px] sm:text-[11px]"></i> Edit
                                 </button>
-                                <button type="button" onclick="hapusInfoRekening(2)" class="bg-rose-50 hover:bg-rose-100 active:scale-95 text-rose-600 border border-rose-200/80 font-semibold text-xs px-3 py-1.5 rounded-xl transition flex items-center gap-1.5">
-                                    <i class="fa-solid fa-trash text-[11px]"></i> Hapus
+                                <button type="button" onclick="hapusInfoRekening(2)" class="bg-rose-50 hover:bg-rose-100 active:scale-95 text-rose-600 border border-rose-200/80 font-semibold text-[8.5px] sm:text-xs px-1.5 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl transition flex items-center gap-0.5 sm:gap-1.5">
+                                    <i class="fa-solid fa-trash text-[8px] sm:text-[11px]"></i> Hapus
                                 </button>
-                                <button type="button" onclick="copyNoRek(2)" class="bg-white hover:bg-slate-100 active:scale-95 text-slate-700 border border-slate-200 font-semibold text-xs px-3 py-1.5 rounded-xl transition flex items-center gap-1.5">
-                                    <i class="fa-regular fa-copy text-[11px]"></i> Salin
+                                <button type="button" onclick="copyNoRek(2)" class="bg-white hover:bg-slate-100 active:scale-95 text-slate-700 border border-slate-200 font-semibold text-[8.5px] sm:text-xs px-1.5 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl transition flex items-center gap-0.5 sm:gap-1.5">
+                                    <i class="fa-regular fa-copy text-[8px] sm:text-[11px]"></i> Salin
                                 </button>
                             </div>
                         </div>
@@ -2251,7 +2263,7 @@
             if (norm.bank1 || norm.noRek1 || norm.atasNama1) {
                 accounts.push({
                     index: 1,
-                    label: 'REK 1',
+                    label: 'REKENING 1',
                     bank: norm.bank1 || 'Bank / E-Wallet',
                     noRek: norm.noRek1 || '-',
                     atasNama: norm.atasNama1 || '-',
@@ -2262,7 +2274,7 @@
             if (norm.bank2 || norm.noRek2 || norm.atasNama2) {
                 accounts.push({
                     index: 2,
-                    label: 'REK 2',
+                    label: 'REKENING 2',
                     bank: norm.bank2 || 'Bank / E-Wallet',
                     noRek: norm.noRek2 || '-',
                     atasNama: norm.atasNama2 || '-',
@@ -2287,24 +2299,31 @@
                 const eyeTitle = isVisible ? 'Sembunyikan (Sensor)' : 'Tampilkan Lengkap';
 
                 return `
-                    <div class="bg-slate-50/70 p-2.5 sm:p-4 rounded-2xl border border-slate-200/80 flex items-center justify-between gap-2 hover:border-brand-200 transition min-w-0">
-                        <div class="min-w-0 flex-1">
-                            <div class="flex flex-wrap items-center gap-1 sm:gap-2">
-                                <span class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider px-1.5 sm:px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-500 whitespace-nowrap">${escapeHtml(acc.label)}</span>
+                    <div class="bg-slate-50/70 p-2.5 sm:p-4 rounded-2xl border border-slate-200/80 flex flex-col justify-between gap-2 hover:border-brand-200 transition min-w-0">
+                        <!-- Baris Atas: Label REKENING 1/2 (kiri) & Logo Bank (kanan) -->
+                        <div class="flex items-center justify-between gap-1.5 min-w-0">
+                            <span class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">${escapeHtml(acc.label)}</span>
+                            <div class="shrink-0">
                                 ${getBankLogoHtml(acc.bank, acc.badgeColor)}
                             </div>
-                            <span class="text-xs sm:text-base font-extrabold font-mono text-slate-900 mt-1.5 block tracking-wide truncate">${escapeHtml(displayNo)}</span>
-                            <span class="text-[10px] sm:text-xs text-slate-500 block mt-0.5 truncate">a.n. ${escapeHtml(displayName)}</span>
                         </div>
-                        <button
-                            type="button"
-                            onclick="toggleRekeningVisibility(${acc.index})"
-                            aria-label="${eyeTitle}"
-                            title="${eyeTitle}"
-                            class="shrink-0 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-slate-200/70 hover:bg-brand-100 active:scale-95 text-slate-600 hover:text-brand-700 flex items-center justify-center transition"
-                        >
-                            <i class="fa-solid ${eyeIcon} text-[11px] sm:text-xs"></i>
-                        </button>
+
+                        <!-- Baris Tengah: Nomor Rekening + Tombol Mata sejajar -->
+                        <div class="flex items-center justify-between gap-1.5 min-w-0 mt-0.5">
+                            <span class="text-[11px] sm:text-base font-extrabold font-mono text-slate-900 tracking-tight truncate">${escapeHtml(displayNo)}</span>
+                            <button
+                                type="button"
+                                onclick="toggleRekeningVisibility(${acc.index})"
+                                aria-label="${eyeTitle}"
+                                title="${eyeTitle}"
+                                class="shrink-0 w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-slate-200/75 hover:bg-brand-100 active:scale-95 text-slate-600 hover:text-brand-700 flex items-center justify-center transition"
+                            >
+                                <i class="fa-solid ${eyeIcon} text-[10px] sm:text-xs"></i>
+                            </button>
+                        </div>
+
+                        <!-- Baris Bawah: Atas Nama -->
+                        <span class="text-[9.5px] sm:text-xs text-slate-500 block truncate">a.n. ${escapeHtml(displayName)}</span>
                     </div>
                 `;
             }).join('');
@@ -2687,7 +2706,7 @@
                 periods: normalizedPeriods
             };
         }
-        function applyServerDataToState(data) {
+         function applyServerDataToState(data, isSilentSync = false) {
             const payload = extractValidPayload(data);
             if (!payload) return;
             if (payload.version !== undefined && payload.version !== null) currentDataVersion = String(payload.version);
@@ -2696,10 +2715,21 @@
             if (Array.isArray(payload.anggota)) dataAnggota = payload.anggota.map(normalizeAnggotaItem);
             const rekRaw = payload.rekening || payload.metodePembayaran;
             if (rekRaw && typeof rekRaw === 'object') infoRekening = normalizeInfoRekening(rekRaw);
-            dataAnggota.forEach(a => { if (a.periods) Object.entries(a.periods).forEach(([pk, val]) => { if (val && val.buktiFoto) buktiFotoMemory[`${a.id}_${pk}`] = val.buktiFoto; }); });
+            dataAnggota.forEach(a => {
+                if (a.periods) Object.entries(a.periods).forEach(([pk, val]) => {
+                    if (val && val.buktiFoto) buktiFotoMemory[`${a.id}_${pk}`] = val.buktiFoto;
+                });
+            });
             hasInitialServerSync = true;
             saveLocalCacheAndRender();
-            syncAdminKasAwalDisplay(); populateAdminRekeningForm(); syncAdminRekPreview(); updateRealLocalCacheSize();
+        
+            const isEditingAdminForm = isSilentSync && isAdminSessionValid();
+            if (!isEditingAdminForm) {
+                syncAdminKasAwalDisplay();
+                populateAdminRekeningForm();
+            }
+            syncAdminRekPreview();
+            updateRealLocalCacheSize();
         }
         async function fetchAllFromDataBase(silent = false, forceFull = false) {
             if (isSyncInFlight || isMutating) return;
@@ -2711,7 +2741,7 @@
                 const json = await fetchJsonSafe(`${APPS_SCRIPT_URL}?action=getAll${tokenParam}&t=${Date.now()}`, {}, 15000);
                 const validPayload = extractValidPayload(json);
                 if (validPayload) {
-                    applyServerDataToState(validPayload);
+                    applyServerDataToState(validPayload, silent);
                     recordSyncSuccess();
                 } else {
                     recordSyncFailure(new Error('EMPTY_OR_ERROR_PAYLOAD'));
@@ -4328,10 +4358,18 @@
         function syncAdminRekPreview() {
             const norm = normalizeInfoRekening(infoRekening);
             const gv = id => (document.getElementById(id)?.value || '').trim();
-            document.getElementById('adminPreviewBank1').innerText = gv('inputNamaBank1') || norm.bank1 || '-';
+            const bank1 = gv('inputNamaBank1') || norm.bank1 || '';
+            const bank2 = gv('inputNamaBank2') || norm.bank2 || '';
+
+            document.getElementById('adminPreviewBank1').innerHTML = bank1
+                ? getBankLogoHtml(bank1, 'text-brand-600')
+                : '<span class="text-[10px] sm:text-xs font-extrabold text-brand-600 uppercase">-</span>';
             document.getElementById('adminPreviewNoRek1').innerText = gv('inputNoRek1') || norm.noRek1 || '-';
             document.getElementById('adminPreviewAtasNama1').innerText = `a.n. ${gv('inputAtasNama1') || norm.atasNama1 || '-'}`;
-            document.getElementById('adminPreviewBank2').innerText = gv('inputNamaBank2') || norm.bank2 || '-';
+
+            document.getElementById('adminPreviewBank2').innerHTML = bank2
+                ? getBankLogoHtml(bank2, 'text-sky-600')
+                : '<span class="text-[10px] sm:text-xs font-extrabold text-sky-600 uppercase">-</span>';
             document.getElementById('adminPreviewNoRek2').innerText = gv('inputNoRek2') || norm.noRek2 || '-';
             document.getElementById('adminPreviewAtasNama2').innerText = `a.n. ${gv('inputAtasNama2') || norm.atasNama2 || '-'}`;
         }
