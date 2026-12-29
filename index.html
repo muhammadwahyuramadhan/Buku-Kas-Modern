@@ -3668,13 +3668,19 @@
             await withActionLock(`bayar_${memberId}_${periodKey}`, 'btnKonfirmasiLunasLangsung', async () => {
                 const todayIso = new Date().toISOString().split('T')[0];
                 const buktiCopy = { ...draftBuktiFoto };
+        
+                // Format nama file: Bukti TF_Periode_Nama Anggota.jpg
+                const shortPeriod = formatPeriodKeyToShort(periodKey); // Contoh: "Feb 2027"
+                const cleanNama = String(member.nama || 'Anggota').replace(/[\\/:*?"<>|]/g, '').trim();
+                const customFileName = `Bukti TF_${shortPeriod}_${cleanNama}.jpg`;
+        
                 if (!member.periods) member.periods = {};
                 member.periods[periodKey] = { ...member.periods[periodKey], status: 'pending', tanggalDiajukan: todayIso, buktiFoto: buktiCopy.dataUrl };
                 buktiFotoMemory[`${memberId}_${periodKey}`] = buktiCopy.dataUrl;
                 closeBayarModal();
                 saveLocalCacheAndRender();
                 showToast('Mengunggah bukti & mengirim konfirmasi...', 'info');
-
+        
                 const res = await callAppsScriptPost({
                     action: 'ajukanKonfirmasi',
                     anggotaId: memberId,
@@ -3682,24 +3688,23 @@
                     tanggalDiajukan: todayIso,
                     folderId: TARGET_DRIVE_FOLDER_ID,
                     buktiFoto: {
-                        name: buktiCopy.name,
+                        name: customFileName,
                         mimeType: 'image/jpeg',
-                        base64: buktiCopy.base64, // dataUrl dihapus agar payload tidak 2x lipat
+                        base64: buktiCopy.base64,
                         folderId: TARGET_DRIVE_FOLDER_ID
                     }
-                }, { maxRetries: 1 }); // kurangi retry agar tidak terasa menunggu lama saat gagal
-
+                }, { maxRetries: 1 });
+        
                 if (res && (res.status === 'ok' || res.status === 'success')) {
                     showToast('Konfirmasi terkirim! Membuka WhatsApp Bendahara...', 'success');
-
+        
                     const normRek = normalizeInfoRekening(infoRekening);
                     const waBendahara = formatWaNumber(normRek.waBendahara);
-                    const shortPeriod = formatPeriodKeyToShort(periodKey);
-
+        
                     if (waBendahara) {
                         const buktiLink = res.buktiUrl || resolveBuktiUrl(getBuktiSource(memberId, periodKey)) || '-';
                         const confirmLink = res.waConfirmUrl || '';
-
+        
                         const waMsg = [
                             `*NOTIFIKASI PEMBAYARAN IURAN KAS*`,
                             ``,
@@ -3716,7 +3721,7 @@
                             ``,
                             `_(Jika dana belum masuk, silakan tolak melalui Panel Admin Buku Kas Modern)_`
                         ].join('\n');
-
+        
                         setTimeout(() => {
                             openWhatsAppDirect(waBendahara, waMsg);
                         }, 300);
