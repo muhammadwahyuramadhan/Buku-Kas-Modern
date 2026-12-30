@@ -347,6 +347,16 @@
                             <span class="text-[10px] font-normal text-rose-600/80">Segarkan tampilan &amp; memori browser</span>
                         </div>
                     </button>
+
+                    <a id="drawerWaGroupLink" href="https://chat.whatsapp.com/CVumPPzjRA72xJpmlEQLZq?s=sh&p=i&mlu=4&ilr=4&iam=2" target="_blank" rel="noopener noreferrer" class="w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-left text-xs font-semibold bg-emerald-50/70 hover:bg-emerald-100/80 text-emerald-700 border border-emerald-200/80 transition">
+                        <div class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+                            <i class="fa-brands fa-whatsapp text-base"></i>
+                        </div>
+                        <div>
+                            <span class="block font-bold">Grup WhatsApp Kas</span>
+                            <span class="text-[10px] font-normal text-emerald-600/80">Info &amp; notifikasi pembayaran</span>
+                        </div>
+                    </a>
                 </div>
             </div>
 
@@ -1858,6 +1868,7 @@
         let dataTransaksi = JSON.parse(localStorage.getItem('buku_kas_transaksi') || '[]');
         let dataAnggota = JSON.parse(localStorage.getItem('buku_kas_anggota') || '[]');
         let infoRekening = normalizeInfoRekening(JSON.parse(localStorage.getItem('buku_kas_rekening') || '{}'));
+        let waGroupUrl = 'https://chat.whatsapp.com/CVumPPzjRA72xJpmlEQLZq?s=sh&p=i&mlu=4&ilr=4&iam=2';
 
         let donutChartInstance = null;
         let lineChartInstance = null;
@@ -2715,7 +2726,12 @@
             if (Array.isArray(payload.anggota)) dataAnggota = payload.anggota.map(normalizeAnggotaItem);
             const rekRaw = payload.rekening || payload.metodePembayaran;
             if (rekRaw && typeof rekRaw === 'object') infoRekening = normalizeInfoRekening(rekRaw);
-            dataAnggota.forEach(a => {
+            if (payload.waGroupUrl) {
+                waGroupUrl = String(payload.waGroupUrl).trim();
+                const drawerWaEl = document.getElementById('drawerWaGroupLink');
+                if (drawerWaEl) drawerWaEl.href = waGroupUrl;
+                }
+                dataAnggota.forEach(a => {
                 if (a.periods) Object.entries(a.periods).forEach(([pk, val]) => {
                     if (val && val.buktiFoto) buktiFotoMemory[`${a.id}_${pk}`] = val.buktiFoto;
                 });
@@ -3735,16 +3751,28 @@
                 }, { maxRetries: 1 });
         
                 if (res && (res.status === 'ok' || res.status === 'success')) {
-                    showToast('Konfirmasi terkirim! Membuka WhatsApp Bendahara...', 'success');
-        
-                    const normRek = normalizeInfoRekening(infoRekening);
-                    const waBendahara = formatWaNumber(normRek.waBendahara);
-        
-                    if (waBendahara) {
+                    if (res.waGroupUrl) {
+                        waGroupUrl = String(res.waGroupUrl).trim();
+                    }
+
+                    // Jika Fonnte berhasil mengirim otomatis ke Grup WA
+                    if (res.waGroupSent) {
+                        showToast('Bukti terkirim & notifikasi otomatis masuk ke Grup WA!', 'success');
+                    } else {
+                        // Fallback jika FONNTE_TOKEN / WA_GROUP_ID belum diisi atau gagal
+                        showToast(
+                            res.waGroupError
+                                ? `Bukti terkirim! (Grup WA: ${res.waGroupError})`
+                                : 'Konfirmasi terkirim! Membuka WhatsApp Bendahara...',
+                            'info'
+                        );
+
+                        const normRek = normalizeInfoRekening(infoRekening);
+                        const waBendahara = formatWaNumber(normRek.waBendahara);
                         const buktiLink = res.buktiUrl || resolveBuktiUrl(getBuktiSource(memberId, periodKey)) || '-';
                         const confirmLink = res.waConfirmUrl || '';
-        
-                        const waMsg = [
+
+                        const waMsg = res.waMessage || [
                             `*NOTIFIKASI PEMBAYARAN IURAN KAS*`,
                             ``,
                             `Halo Bendahara, anggota berikut telah mengunggah bukti transfer:`,
@@ -3760,12 +3788,14 @@
                             ``,
                             `_(Jika dana belum masuk, silakan tolak melalui Panel Admin Buku Kas Modern)_`
                         ].join('\n');
-        
-                        setTimeout(() => {
-                            openWhatsAppDirect(waBendahara, waMsg);
-                        }, 300);
-                    } else {
-                        showToast('Nomor WA Bendahara belum diatur di Panel Admin.', 'info');
+
+                        if (waBendahara) {
+                            setTimeout(() => {
+                                openWhatsAppDirect(waBendahara, waMsg);
+                            }, 350);
+                        } else {
+                            showToast('Nomor WA Bendahara belum diatur di Panel Admin.', 'info');
+                        }
                     }
                 }
             });
