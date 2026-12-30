@@ -3755,20 +3755,12 @@
                         waGroupUrl = String(res.waGroupUrl).trim();
                     }
 
-                    // Jika Fonnte berhasil mengirim otomatis ke Grup WA
+                    // Jika Fonnte di Apps Script berhasil mengirim otomatis ke Grup WA
                     if (res.waGroupSent) {
                         showToast('Bukti terkirim & notifikasi otomatis masuk ke Grup WA!', 'success');
                     } else {
-                        // Fallback jika FONNTE_TOKEN / WA_GROUP_ID belum diisi atau gagal
-                        showToast(
-                            res.waGroupError
-                                ? `Bukti terkirim! (Grup WA: ${res.waGroupError})`
-                                : 'Konfirmasi terkirim! Membuka WhatsApp Bendahara...',
-                            'info'
-                        );
-
-                        const normRek = normalizeInfoRekening(infoRekening);
-                        const waBendahara = formatWaNumber(normRek.waBendahara);
+                        // Fallback: JANGAN kirim ke WA pribadi Bendahara!
+                        // Salin pesan otomatis ke clipboard lalu buka Grup WA agar tinggal Paste & Kirim.
                         const buktiLink = res.buktiUrl || resolveBuktiUrl(getBuktiSource(memberId, periodKey)) || '-';
                         const confirmLink = res.waConfirmUrl || '';
 
@@ -3789,13 +3781,21 @@
                             `_(Jika dana belum masuk, silakan tolak melalui Panel Admin Buku Kas Modern)_`
                         ].join('\n');
 
-                        if (waBendahara) {
-                            setTimeout(() => {
-                                openWhatsAppDirect(waBendahara, waMsg);
-                            }, 350);
-                        } else {
-                            showToast('Nomor WA Bendahara belum diatur di Panel Admin.', 'info');
+                        // Salin teks pesan ke clipboard
+                        if (navigator.clipboard && navigator.clipboard.writeText) {
+                            navigator.clipboard.writeText(waMsg).catch(() => {});
                         }
+
+                        showToast(
+                            res.waGroupError
+                                ? `Pesan disalin! (Bot Grup: ${res.waGroupError}). Silakan Paste di Grup WA.`
+                                : 'Pesan notifikasi disalin! Membuka Grup WA, silakan tempel (Paste) & kirim.',
+                            'info'
+                        );
+
+                        setTimeout(() => {
+                            window.open(waGroupUrl, '_blank', 'noopener,noreferrer');
+                        }, 450);
                     }
                 }
             });
