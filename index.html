@@ -4309,13 +4309,50 @@
 
         function closeModalAnggota() { document.getElementById('anggotaModal').classList.add('hidden'); }
 
+        function formatTanggalSlash(isoDate) {
+            if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate || '-';
+            const [y, m, d] = isoDate.split('-');
+            return `${d}/${m}/${y}`;
+        }
+        
+        function formatRupiahCompact(num) {
+            const val = Number(num) || 0;
+            return 'Rp' + val.toLocaleString('id-ID');
+        }
+        
         async function handleSaveAnggota(e) {
             e.preventDefault();
             const editId = document.getElementById('anggotaEditId').value;
+            const isNewMember = !editId;
             const ex = editId ? dataAnggota.find(a => a.id === editId) : null;
-            const pin = document.getElementById('anggotaPin').value.trim();
-            if (pin && !/^\d{6}$/.test(pin)) { showToast('PIN anggota harus tepat 6 digit angka!', 'error'); return; }
-            const obj = { id: editId || `ANG-${Date.now()}`, nama: document.getElementById('anggotaNama').value.trim(), noHp: document.getElementById('anggotaHp').value.trim(), iuran: parseFloat(document.getElementById('anggotaIuran').value) || 0, tanggalDaftar: document.getElementById('anggotaTanggal').value, statusAktif: document.getElementById('anggotaStatusAktif').value || 'aktif', periods: ex && ex.periods ? ex.periods : {} };
+        
+            const nama = document.getElementById('anggotaNama').value.trim();
+            const noHp = document.getElementById('anggotaHp').value.trim();
+            const iuran = parseFloat(document.getElementById('anggotaIuran').value) || 0;
+            const tanggalDaftar = document.getElementById('anggotaTanggal').value;
+            const pinInput = document.getElementById('anggotaPin').value.trim();
+            const pin = pinInput || (isNewMember ? '123456' : '');
+        
+            if (pin && !/^\d{6}$/.test(pin)) {
+                showToast('PIN anggota harus tepat 6 digit angka!', 'error');
+                return;
+            }
+        
+            // Jika tambah anggota baru & belum login Admin, status awal = pending
+            const statusAktif = isNewMember && !isAdminSessionValid()
+                ? 'pending'
+                : (document.getElementById('anggotaStatusAktif').value || 'aktif');
+        
+            const obj = {
+                id: editId || `ANG-${Date.now()}`,
+                nama,
+                noHp,
+                iuran,
+                tanggalDaftar,
+                statusAktif,
+                periods: ex && ex.periods ? ex.periods : {}
+            };
+        
             await withActionLock('save_ang', 'btnSaveAnggota', async () => {
                 const prev = JSON.stringify(dataAnggota);
                 if (editId) {
@@ -4324,16 +4361,65 @@
                 } else {
                     dataAnggota.unshift(obj);
                 }
+        
                 lastRenderedSnapshotSig = '';
                 closeModalAnggota();
                 saveLocalCacheAndRender({ force: true });
                 showToast('Menyimpan anggota ke DataBase...', 'info');
+        
                 const res = await callAppsScriptPost(
-                    { action: 'saveAnggota', anggota: obj, ...(pin ? { pin } : {}) },
-                    { rollbackFn: () => { dataAnggota = JSON.parse(prev); lastRenderedSnapshotSig = ''; saveLocalCacheAndRender({ force: true }); } }
+                    {
+                        action: isNewMember ? 'registerAnggota' : 'saveAnggota',
+                        anggota: obj,
+                        ...(pin ? { pin } : {})
+                    },
+                    {
+                        rollbackFn: () => {
+                            dataAnggota = JSON.parse(prev);
+                            lastRenderedSnapshotSig = '';
+                            saveLocalCacheAndRender({ force: true });
+                        }
+                    }
                 );
+        
                 if (res && (res.status === 'ok' || res.status === 'success')) {
-                    showToast('Anggota baru berhasil tersimpan!', 'success');
+                    showToast(
+                        isNewMember ? 'Anggota disimpan! Membuka WhatsApp Bendahara...' : 'Data anggota berhasil diperbarui!',
+                        'success'
+                    );
+        
+                    // Kirim WA ke Bendahara khusus saat tambah anggota baru
+                    if (isNewMember) {
+                        const normRek = normalizeInfoRekening(infoRekening);
+                        const waBendahara = formatWaNumber(normRek.waBendahara);
+                        const confirmLink = res.waConfirmUrl || '';
+        
+                        if (waBendahara) {
+                            const waMsg = [
+                                `🔔 *Anggota Baru — Buku Kas*`,
+                                ``,
+                                `Halo Bendahara, data berikut menunggu verifikasi:`,
+                                `- Nama: *${nama}*`,
+                                `- Tanggal: *${formatTanggalSlash(tanggalDaftar)}*`,
+                                `- Nominal: *${formatRupiahCompact(iuran)}*`,
+                                `- PIN Login: *${pin}*`,
+                                `- Status: *Pending*`,
+                                ...(confirmLink ? [
+                                    ``,
+                                    `✅ Setujui di sini:`,
+                                    `${confirmLink}`
+                                ] : []),
+                                ``,
+                                `_(Admin, mohon segera dikonfirmasi ya. Terima kasih — _Buku Kas Modern .)_`
+                            ].join('\n');
+        
+                            setTimeout(() => {
+                                openWhatsAppDirect(waBendahara, waMsg);
+                            }, 300);
+                        } else {
+                            showToast('Nomor WA Bendahara belum diatur di Panel Admin.', 'info');
+                        }
+                    }
                 }
             });
         }
