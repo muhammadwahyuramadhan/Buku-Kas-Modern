@@ -4074,13 +4074,16 @@
 
                 const memberPin = member.pin || '-';
 
-                // --- LOGIKA DETEKSI TUNGGAKAN BULAN SEBELUMNYA ---
+                // --- LOGIKA DETEKSI TUNGGAKAN BULAN SEBELUMNYA (TANPA DIPOTONG minPk) ---
                 const nominalSekarang = Number(member.iuran) || 0;
-                const minPk = `${REKAP_MIN_YEAR}-${String(REKAP_MIN_MONTH).padStart(2, '0')}`;
-                const startPkRaw = (member.tanggalDaftar && /^\d{4}-\d{2}/.test(member.tanggalDaftar))
+                const earliestMemberPeriod = (member.periods && typeof member.periods === 'object')
+                    ? Object.keys(member.periods)
+                        .filter(k => /^\d{4}-\d{2}$/.test(k))
+                        .sort((a, b) => a.localeCompare(b))[0]
+                    : '';
+                const startPk = (member.tanggalDaftar && /^\d{4}-\d{2}/.test(member.tanggalDaftar))
                     ? member.tanggalDaftar.slice(0, 7)
-                    : minPk;
-                const startPk = startPkRaw < minPk ? minPk : startPkRaw;
+                    : (earliestMemberPeriod || pk);
 
                 const tunggakanList = [];
                 if (startPk < pk) {
@@ -4126,18 +4129,18 @@
                     item => `- ${item.label} (${formatRupiahCompact(item.nominal)})`
                 );
 
-                // --- SUSUN PESAN WHATSAPP ---
-                const waMsg = [
-                    `Halo *${member.nama}*, 👋😊`,
-                    '',
-                    `Sekadar mengingatkan ya, untuk pembayaran iuran kas periode *${shortPeriod}* sebesar *${formatRupiahCompact(nominalSekarang)}* saat ini belum tercatat lunas.`,
-                    ...(tunggakanList.length > 0 ? [
-                        '',
-                        'Selain itu, masih ada tunggakan dari periode sebelumnya yang belum lunas:',
-                        ...daftarTunggakanLines,
-                        '',
-                        `Total yang perlu dibayarkan: *${formatRupiahCompact(totalTagihan)}*`
-                    ] : []),
+                // --- PEMBUKA DINAMIS SESUAI STATUS PERIODE BERJALAN ---
+                let pembukaWa = '';
+                if (st === 'lunas') {
+                    pembukaWa = `Terima kasih ya, pembayaran iuran kas periode *${shortPeriod}* sebesar *${formatRupiahCompact(nominalSekarang)}* sudah tercatat lunas.`;
+                } else if (st === 'pending') {
+                    pembukaWa = `Sekadar mengabari ya, pembayaran iuran kas periode *${shortPeriod}* sebesar *${formatRupiahCompact(nominalSekarang)}* sedang menunggu konfirmasi admin.`;
+                } else {
+                    pembukaWa = `Sekadar mengingatkan ya, untuk pembayaran iuran kas periode *${shortPeriod}* sebesar *${formatRupiahCompact(nominalSekarang)}* saat ini belum tercatat lunas.`;
+                }
+
+                const totalBayarSekarang = st === 'lunas' ? totalTunggakan : totalTagihan;
+                const bagianRekeningDanLink = [
                     ...(rekLines.length ? ['', 'Pembayaran bisa ditransfer melalui salah satu rekening berikut:', '', ...rekLines] : []),
                     '',
                     'Setelah transfer, mohon unggah bukti pembayarannya melalui aplikasi *Buku Kas* ya:',
@@ -4146,6 +4149,23 @@
                     `🔑 PIN Masuk: *${memberPin}*`,
                     '',
                     'Terima kasih banyak atas kerja samanya! 🙏✨'
+                ];
+
+                // --- SUSUN PESAN WHATSAPP ---
+                const waMsg = [
+                    `Halo *${member.nama}*, 👋😊`,
+                    '',
+                    pembukaWa,
+                    ...(tunggakanList.length > 0 ? [
+                        '',
+                        'Selain itu, masih ada tunggakan dari periode sebelumnya yang belum lunas:',
+                        ...daftarTunggakanLines,
+                        '',
+                        `Total yang perlu dibayarkan: *${formatRupiahCompact(totalBayarSekarang)}*`
+                    ] : []),
+                    ...(st === 'lunas' && tunggakanList.length === 0
+                        ? ['', 'Terima kasih banyak atas kerja samanya! 🙏✨']
+                        : bagianRekeningDanLink)
                 ].join('\n');
                 
                 const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
