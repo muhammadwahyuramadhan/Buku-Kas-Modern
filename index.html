@@ -4008,10 +4008,11 @@
             renderAdminAnggota();
         }
 
-        function renderAdminAnggota() {
+       function renderAdminAnggota() {
             const container = document.getElementById('anggotaAdminList');
             if (!container) return;
 
+            const query = (document.getElementById('searchAdminAnggotaInput')?.value || '').toLowerCase().trim();
             const pk = getAdminTargetPeriodKey();
             const minPk = getMinPeriodKey();
             const shortPeriod = formatPeriodKeyToShort(pk);
