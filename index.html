@@ -4073,20 +4073,81 @@
                 }
 
                 const memberPin = member.pin || '-';
+
+                // --- LOGIKA DETEKSI TUNGGAKAN BULAN SEBELUMNYA ---
+                const nominalSekarang = Number(member.iuran) || 0;
+                const minPk = `${REKAP_MIN_YEAR}-${String(REKAP_MIN_MONTH).padStart(2, '0')}`;
+                const startPkRaw = (member.tanggalDaftar && /^\d{4}-\d{2}/.test(member.tanggalDaftar))
+                    ? member.tanggalDaftar.slice(0, 7)
+                    : minPk;
+                const startPk = startPkRaw < minPk ? minPk : startPkRaw;
+
+                const tunggakanList = [];
+                if (startPk < pk) {
+                    const [sY, sM] = startPk.split('-').map(Number);
+                    const [eY, eM] = pk.split('-').map(Number);
+                    let y = sY, m = sM;
+                    while (y < eY || (y === eY && m < eM)) {
+                        const prevPk = `${y}-${String(m).padStart(2, '0')}`;
+                        const prevPd = (member.periods && member.periods[prevPk]) ? member.periods[prevPk] : {};
+                        const prevStatus = String(prevPd.status || prevPd.statusBayar || 'belum').toLowerCase();
+                        if (prevStatus !== 'lunas' && prevStatus !== 'pending') {
+                            tunggakanList.push({
+                                pk: prevPk,
+                                label: formatPeriodKeyToShort(prevPk),
+                                nominal: nominalSekarang
+                            });
+                        }
+                        m++;
+                        if (m > 12) { m = 1; y++; }
+                    }
+                }
+
+                if (member.periods && typeof member.periods === 'object') {
+                    Object.entries(member.periods).forEach(([prevPk, prevPd]) => {
+                        if (prevPk < pk && !tunggakanList.some(t => t.pk === prevPk)) {
+                            const prevStatus = String((prevPd && (prevPd.status || prevPd.statusBayar)) || 'belum').toLowerCase();
+                            if (prevStatus !== 'lunas' && prevStatus !== 'pending') {
+                                tunggakanList.push({
+                                    pk: prevPk,
+                                    label: formatPeriodKeyToShort(prevPk),
+                                    nominal: nominalSekarang
+                                });
+                            }
+                        }
+                    });
+                }
+
+                tunggakanList.sort((a, b) => a.pk.localeCompare(b.pk));
+
+                const totalTunggakan = tunggakanList.reduce((sum, item) => sum + item.nominal, 0);
+                const totalTagihan = nominalSekarang + totalTunggakan;
+                const daftarTunggakanLines = tunggakanList.map(
+                    item => `- ${item.label} (${formatRupiahCompact(item.nominal)})`
+                );
+
+                // --- SUSUN PESAN WHATSAPP ---
                 const waMsg = [
                     `Halo *${member.nama}*, 👋😊`,
                     '',
-                    `Sekadar mengingatkan ya, untuk pembayaran iuran kas periode *${shortPeriod}* sebesar *${formatRupiah(member.iuran)}* saat ini belum tercatat lunas.`,
+                    `Sekadar mengingatkan ya, untuk pembayaran iuran kas periode *${shortPeriod}* sebesar *${formatRupiahCompact(nominalSekarang)}* saat ini belum tercatat lunas.`,
+                    ...(tunggakanList.length > 0 ? [
+                        '',
+                        'Selain itu, masih ada tunggakan dari periode sebelumnya yang belum lunas:',
+                        ...daftarTunggakanLines,
+                        '',
+                        `Total yang perlu dibayarkan: *${formatRupiahCompact(totalTagihan)}*`
+                    ] : []),
                     ...(rekLines.length ? ['', 'Pembayaran bisa ditransfer melalui salah satu rekening berikut:', '', ...rekLines] : []),
                     '',
-                    'Setelah transfer, mohon unggah bukti pembayarannya melalui aplikasi *Buku Kas Modern* ya:',
+                    'Setelah transfer, mohon unggah bukti pembayarannya melalui aplikasi *Buku Kas* ya:',
                     '',
-                    '*🔗 https://muhammadwahyuramadhan.github.io/Buku-Kas-Modern*',
+                    '*🔗 https://reefunique.github.io/Buku-kas/*',
                     `🔑 PIN Masuk: *${memberPin}*`,
                     '',
                     'Terima kasih banyak atas kerja samanya! 🙏✨'
                 ].join('\n');
-
+                
                 const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
                 const waHref = waNum
                     ? (isMobileDevice
