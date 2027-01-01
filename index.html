@@ -1912,6 +1912,10 @@
             return formatShortMonthYear(y, mIdx);
         }
 
+        function getMinPeriodKey() {
+            return `${REKAP_MIN_YEAR}-${String(REKAP_MIN_MONTH).padStart(2, '0')}`;
+        }
+
         function getNext12PeriodKeys(startYear, startMonthIndex) {
             const keys = [];
             let y = startYear;
@@ -3381,7 +3385,15 @@
             const query = (document.getElementById('searchAnggotaInput')?.value || '').toLowerCase().trim();
             const periodKey = getCurrentPeriodKey();
 
-            const activeMembersAll = dataAnggota.filter(m => !(m.tanggalDaftar && m.tanggalDaftar.slice(0, 7) > periodKey));
+            const minPk = getMinPeriodKey();
+            const activeMembersAll = (periodKey < minPk)
+                ? []
+                : dataAnggota.filter(m => {
+                    const regPk = (m.tanggalDaftar && /^\d{4}-\d{2}/.test(m.tanggalDaftar))
+                        ? m.tanggalDaftar.slice(0, 7)
+                        : minPk;
+                    return regPk <= periodKey;
+                });
             let cSemua = 0, cLunas = 0, cPending = 0, cBelum = 0, sLunas = 0, sPending = 0, sBelum = 0;
             activeMembersAll.forEach(m => {
                 const st = (m.periods && m.periods[periodKey] && (m.periods[periodKey].status || m.periods[periodKey].statusBayar)) || 'belum';
@@ -4000,13 +4012,20 @@
             const container = document.getElementById('anggotaAdminList');
             if (!container) return;
 
-            const query = (document.getElementById('searchAdminAnggotaInput')?.value || '').toLowerCase().trim();
             const pk = getAdminTargetPeriodKey();
+            const minPk = getMinPeriodKey();
             const shortPeriod = formatPeriodKeyToShort(pk);
 
-            const members = (Array.isArray(dataAnggota) ? dataAnggota : []).map(m =>
-                (m && m.periods && typeof m.periods === 'object') ? m : normalizeAnggotaItem(m || {})
-            );
+            const members = (pk < minPk)
+                ? []
+                : (Array.isArray(dataAnggota) ? dataAnggota : [])
+                    .map(m => (m && m.periods && typeof m.periods === 'object') ? m : normalizeAnggotaItem(m || {}))
+                    .filter(m => {
+                        const regPk = (m.tanggalDaftar && /^\d{4}-\d{2}/.test(m.tanggalDaftar))
+                            ? m.tanggalDaftar.slice(0, 7)
+                            : minPk;
+                        return regPk <= pk;
+                    });
 
             let cS = 0, cB = 0, cP = 0, cL = 0;
             members.forEach(m => {
@@ -4081,9 +4100,10 @@
                         .filter(k => /^\d{4}-\d{2}$/.test(k))
                         .sort((a, b) => a.localeCompare(b))[0]
                     : '';
-                const startPk = (member.tanggalDaftar && /^\d{4}-\d{2}/.test(member.tanggalDaftar))
+                const startPkRaw = (member.tanggalDaftar && /^\d{4}-\d{2}/.test(member.tanggalDaftar))
                     ? member.tanggalDaftar.slice(0, 7)
-                    : (earliestMemberPeriod || pk);
+                    : (earliestMemberPeriod || minPk);
+                const startPk = startPkRaw < minPk ? minPk : startPkRaw;
 
                 const tunggakanList = [];
                 if (startPk < pk) {
@@ -4092,14 +4112,16 @@
                     let y = sY, m = sM;
                     while (y < eY || (y === eY && m < eM)) {
                         const prevPk = `${y}-${String(m).padStart(2, '0')}`;
-                        const prevPd = (member.periods && member.periods[prevPk]) ? member.periods[prevPk] : {};
-                        const prevStatus = String(prevPd.status || prevPd.statusBayar || 'belum').toLowerCase();
-                        if (prevStatus !== 'lunas' && prevStatus !== 'pending') {
-                            tunggakanList.push({
-                                pk: prevPk,
-                                label: formatPeriodKeyToShort(prevPk),
-                                nominal: nominalSekarang
-                            });
+                        if (prevPk >= minPk) {
+                            const prevPd = (member.periods && member.periods[prevPk]) ? member.periods[prevPk] : {};
+                            const prevStatus = String(prevPd.status || prevPd.statusBayar || 'belum').toLowerCase();
+                            if (prevStatus !== 'lunas' && prevStatus !== 'pending') {
+                                tunggakanList.push({
+                                    pk: prevPk,
+                                    label: formatPeriodKeyToShort(prevPk),
+                                    nominal: nominalSekarang
+                                });
+                            }
                         }
                         m++;
                         if (m > 12) { m = 1; y++; }
@@ -4108,7 +4130,7 @@
 
                 if (member.periods && typeof member.periods === 'object') {
                     Object.entries(member.periods).forEach(([prevPk, prevPd]) => {
-                        if (prevPk < pk && !tunggakanList.some(t => t.pk === prevPk)) {
+                        if (prevPk >= minPk && prevPk < pk && !tunggakanList.some(t => t.pk === prevPk)) {
                             const prevStatus = String((prevPd && (prevPd.status || prevPd.statusBayar)) || 'belum').toLowerCase();
                             if (prevStatus !== 'lunas' && prevStatus !== 'pending') {
                                 tunggakanList.push({
@@ -4120,7 +4142,6 @@
                         }
                     });
                 }
-
                 tunggakanList.sort((a, b) => a.pk.localeCompare(b.pk));
 
                 const totalTunggakan = tunggakanList.reduce((sum, item) => sum + item.nominal, 0);
